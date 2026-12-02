@@ -1018,25 +1018,50 @@ function plist(){
   if(!l.length)h='<div class="card muted">لا يوجد مرضى'+(q?' بهذا الاسم':' بعد. اضغط + مريض جديد')+'</div>';
   $('pl').innerHTML=h;
 }
+function ageParts(p){
+  if(p.ageY!==undefined||p.ageM!==undefined)return{y:p.ageY==null?'':p.ageY,m:p.ageM==null?'':p.ageM};
+  var a=ageOf(p);if(!a)return{y:'',m:''};
+  var m=null;
+  if(p.dob){var q=p.dob.split('-'),n=new Date();m=(n.getFullYear()-q[0])*12+(n.getMonth()+1-q[1]);if(n.getDate()<q[2])m--}
+  else if(p.ageMonths!==''&&p.ageMonths!=null)m=+p.ageMonths;
+  if(m==null||isNaN(m)||m<0)return{y:'',m:''};
+  return{y:Math.floor(m/12),m:m%12};
+}
+var histPid='';
+function histBox(){
+  var e=$('f_hist');if(!e)return;
+  var ids=Android.photosFor('h:'+histPid);
+  e.innerHTML=(ids.length?thumbs(ids,false)+'<div><button class="b s" style="padding:6px 12px" onclick="histRm()">حذف الصورة</button></div>':'<div class="muted">لا توجد صورة</div>');
+}
+function histRm(){
+  if(!confirm('حذف صورة التاريخ المرضي؟'))return;
+  Android.photosFor('h:'+histPid).forEach(function(i){Android.del(i)});histBox();
+}
 function patientForm(id){
-  var p=id?P(id):{name:'',dob:'',ageMonths:'',history:'',allergy:'',code:'',admDate:'',weight:'',dx:''};
+  var p=id?P(id):{name:'',ageMonths:'',history:'',allergy:'',code:'',admDate:'',weight:'',dx:''};
+  histPid=id||uid();
+  var ag=ageParts(p);
   setT(id?'تعديل بيانات المريض':'مريض جديد',true);
   R('<div class="card"><label>اسم المريض *</label><input id="f_name" value="'+esc(p.name)+'">'+
-   '<label>رقم الكود (من سيستم المستشفى)</label><input id="f_code" value="'+esc(p.code)+'">'+
+   '<label>رقم المنظومة</label><input id="f_code" value="'+esc(p.code)+'">'+
+   '<label>السن</label><div class="row" style="gap:8px"><div style="flex:1"><input type="number" min="0" inputmode="numeric" id="f_ay" placeholder="سنوات" value="'+esc(ag.y)+'"></div><div style="flex:1"><input type="number" min="0" max="11" inputmode="numeric" id="f_amo" placeholder="شهور (اختياري)" value="'+esc(ag.m)+'"></div></div>'+
+   '<label>الوزن (كجم)</label><input type="number" step="0.1" min="0" inputmode="decimal" id="f_wt" value="'+esc(p.weight)+'">'+
+   '<label style="color:#c0392b;font-weight:bold">⚠️ حساسية (Allergy)</label><input id="f_al" value="'+esc(p.allergy)+'">'+
    '<label>التشخيص</label><textarea id="f_dx" style="min-height:60px">'+esc(p.dx)+'</textarea>'+
    '<label>تاريخ الدخول</label><input type="date" id="f_adm" value="'+esc(p.admDate)+'">'+
-   '<label>الوزن (كجم)</label><input type="number" step="0.1" min="0" inputmode="decimal" id="f_wt" value="'+esc(p.weight)+'">'+
-   '<label>تاريخ الميلاد</label><input type="date" id="f_dob" value="'+esc(p.dob)+'">'+
-   '<label>أو العمر بالشهور</label><input type="number" id="f_am" value="'+esc(p.ageMonths)+'">'+
-   '<label style="color:#c0392b;font-weight:bold">⚠️ حساسية (Allergy)</label><input id="f_al" value="'+esc(p.allergy)+'">'+
    '<label>ملاحظات</label><textarea id="f_h">'+esc(p.history)+'</textarea>'+
-   '<button class="b big" onclick="savePatient(\''+(id||'')+'\')">حفظ</button>'+
+   '<label>صورة التاريخ المرضي</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" style="flex:1" onclick="histTarget();Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="histTarget();Android.gallery()">🖼 من المعرض</button></div><div id="f_hist"></div>'+
+   '<button class="b big" style="margin-top:10px" onclick="savePatient(\''+(id||'')+'\')">حفظ</button>'+
    (id?'<button class="b big d" onclick="delPatient(\''+id+'\')">حذف المريض وكل ملفه</button>':'')+'</div>');
+  histBox();
 }
+function histTarget(){window.curPhPatientId=histPid;window.curPhVisitId='h:'+histPid}
 function savePatient(id){
   var n=$('f_name').value.trim();if(!n){alert('اكتب اسم المريض');return}
-  var o={name:n,dob:$('f_dob').value,ageMonths:$('f_am').value,allergy:$('f_al').value.trim(),history:$('f_h').value,code:$('f_code').value.trim(),admDate:$('f_adm').value,weight:$('f_wt').value.trim(),dx:$('f_dx').value.trim()};
-  if(id){Object.assign(P(id),o)}else{o.id=uid();o.created=today();db.patients.push(o);id=o.id}
+  var y=$('f_ay').value.trim(),mo=$('f_amo').value.trim();
+  var tm=(y===''&&mo==='')?'':String((+y||0)*12+(+mo||0));
+  var o={name:n,code:$('f_code').value.trim(),ageY:y,ageM:mo,ageMonths:tm,dob:'',weight:$('f_wt').value.trim(),allergy:$('f_al').value.trim(),dx:$('f_dx').value.trim(),admDate:$('f_adm').value,history:$('f_h').value};
+  if(id){Object.assign(P(id),o)}else{o.id=histPid;o.created=today();db.patients.push(o);id=o.id}
   save();stack.pop();
   go(function(){patient(id)});
 }
@@ -1055,12 +1080,7 @@ function patient(id){
   setT(p.name,true);
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
-  var h=patientTop(id)+'<div class="card"><div class="row"><b>'+esc(p.name)+'</b>'+''+'</div>'+
-   '<div>العمر: '+esc(ageOf(p)||'غير محدد')+'</div>'+
-   (p.allergy?'<div style="background:#fdecea;border:2px solid #c0392b;color:#a93226;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:bold;font-size:18px">⚠️ حساسية: '+esc(p.allergy)+'</div>':'')+
-   (p.history?'<h3>ملاحظات</h3><pre>'+esc(p.history)+'</pre>':'')+
-   '<button class="b s" onclick="go(function(){patientForm(\''+id+'\')})">تعديل البيانات</button></div>'+
-'';
+  var h=patientTop(id);
   h+=patientHist(id);
   h+=patientExtras(id);
   R(h);patientInit(id);
@@ -1077,7 +1097,7 @@ function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div cla
   var none='<div class="muted">لا توجد صور</div>',a=$('ph_day'),b=$('ph_h');
   if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
   if(b&&dayCur)b.innerHTML=thumbs(Android.photosFor('h:'+dayCur.pid),true)||none}
-window.onPhoto=function(id){curPh.push(id);phBox()};
+window.onPhoto=function(id){if($('f_hist')){Android.photosFor('h:'+histPid).forEach(function(i){if(i!==id)Android.del(i)});histBox();return}curPh.push(id);phBox()};
 window.photoErr=function(m){if(m)alert(m)};
 function rmPhoto(id){if(!confirm('حذف الصورة؟'))return;curPh=curPh.filter(function(x){return x!==id});Android.del(id);phBox()}
 function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vid||'';
@@ -1280,22 +1300,30 @@ function taskTick(id,on){
   save();chkRender();
 }
 function taskDel(id){if(!confirm('حذف البند؟'))return;db.tasks=db.tasks.filter(function(x){return x.id!==id});save();chkRender()}
-function infoStrip(p){
-  if(!p||!(p.dx||p.code||p.admDate||p.weight))return '';
-  return '<div class="card" style="background:#eef7f7;padding:10px 12px">'+(p.dx?'<div style="margin-bottom:6px;font-size:17px">🩺 التشخيص: <b>'+esc(p.dx)+'</b></div>':'')+
-   '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:16px">'+(p.code?'<span>🏷 الكود: <b>'+esc(p.code)+'</b></span>':'')+(p.admDate?'<span>📅 الدخول: <b>'+esc(fdate(p.admDate))+'</b></span>':'')+(p.weight?'<span>⚖️ الوزن: <b>'+esc(p.weight)+' كجم</b></span>':'')+'</div></div>';
+function patientHead(id){
+  var p=P(id);if(!p)return '';
+  var r=function(ic,l,v){return '<div style="font-size:17px;margin:4px 0">'+ic+' '+l+': <b>'+v+'</b></div>'};
+  var h='<div class="card" style="padding:12px"><div style="font-size:22px;font-weight:bold;margin-bottom:6px">'+esc(p.name)+'</div>';
+  if(p.code)h+=r('🏷','رقم المنظومة',esc(p.code));
+  var a=ageOf(p);h+=r('🎂','السن',esc(a||'غير محدد'));
+  if(p.weight)h+=r('⚖️','الوزن',esc(p.weight)+' كجم');
+  if(p.allergy)h+='<div style="background:#fdecea;border:2px solid #c0392b;color:#a93226;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:bold;font-size:18px">⚠️ حساسية: '+esc(p.allergy)+'</div>';
+  if(p.dx)h+=r('🩺','التشخيص',esc(p.dx));
+  if(p.admDate)h+=r('📅','تاريخ الدخول',esc(fdate(p.admDate)));
+  if(p.history)h+='<div style="margin:4px 0;font-size:16px">📝 ملاحظات:<pre style="margin:4px 0">'+esc(p.history)+'</pre></div>';
+  var hp=isSecUI()?[]:Android.photosFor('h:'+id);
+  if(hp.length)h+='<div style="margin-top:6px">🖼 صورة التاريخ المرضي:<div>'+thumbs(hp,false)+'</div></div>';
+  h+='<button class="b s" style="margin-top:8px" onclick="go(function(){patientForm(\''+id+'\')})">تعديل البيانات</button></div>';
+  return h;
 }
-function patientTop(id){var pp=P(id);var al=(pp&&pp.allergy)?'<div style="background:#fdecea;border:2px solid #c0392b;color:#a93226;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-weight:bold;font-size:18px">⚠️ حساسية: '+esc(pp.allergy)+'</div>':'';return al+infoStrip(pp)+'<div id="chk"></div><div id="daysec"></div>'}
+function patientTop(id){return patientHead(id)+'<div id="chk"></div><div id="daysec"></div>'}
 function patientInit(id){
   if(isSecUI())return;
   var d=(dayCur&&dayCur.pid===id&&dayD)?dayD:today();
   dayD=d;dayCur={pid:id,d:d};
   chkRender();$('daysec').innerHTML=daySecHtml();phBox();vRender();
 }
-function patientHist(id){
-  if(isSecUI())return '';
-  return '<div class="card"><b>🖼 صور التاريخ المرضي</b><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'h\');Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="phTarget(\'h\');Android.gallery()">🖼 من المعرض</button></div><div id="ph_h"></div></div>';
-}
+function patientHist(id){return ''}
 /* ---- voice ---- */
 function vRender(){
   var b=$('vbox');if(!b||!dayCur)return;
