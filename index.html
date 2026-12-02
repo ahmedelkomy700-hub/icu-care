@@ -88,6 +88,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   /* the secretary's patients live in patient_contacts (name + phone only), never in patients */
   function tbl(e) { return (isSec() && e === 'patients') ? 'patient_contacts' : e; }
   var money = {}, photos = {}, thumbs = {};
+  function myId() { return (session && session.user && session.user.id) || ''; }
+  function isAdmin() { return !!(member && member.is_admin); }
+  function canDelPhoto(id) { var p = photos[id]; if (!p) return true; if (!myId()) return true; return isAdmin() || (p.owner_id || p.updated_by) === myId(); }
+  function canDelVoice(v) { if (!v) return false; if (isAdmin()) return true; if (v.owner) return v.owner === myId(); return !!v.by && v.by === ((session && session.user && session.user.email) || ''); }
+  window.myId = myId; window.isAdmin = isAdmin; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice;
   var flushing = false, refreshLater = false;
 
   function el(i) { return document.getElementById(i); }
@@ -200,7 +205,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var rm = await sb.from('visit_money').select('id,fee,paid,updated_at');
       if (!rm.error) applyMoney(rm.data);
     }
-    var rp = isSec() ? { error: true } : await sb.from('photos').select('id,visit_id,path,thumb_path,deleted,updated_at');
+    var rp = isSec() ? { error: true } : await sb.from('photos').select('id,visit_id,path,thumb_path,deleted,updated_at,owner_id');
     if (!rp.error) {
       (rp.data || []).forEach(function (p) {
         if (p.deleted) delete photos[p.id]; else photos[p.id] = p;
@@ -432,7 +437,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var row = {
         id: id, clinic_id: member.clinic_id, visit_id: window.curPhVisitId || '',
         path: base + '.jpg', thumb_path: base + '_t.jpg', w: big.w, h: big.h, bytes: big.blob.size,
-        updated_by: session.user.id, updated_at: new Date().toISOString(), deleted: false
+        owner_id: session.user.id, updated_by: session.user.id, updated_at: new Date().toISOString(), deleted: false
       };
       var ins = await sb.from('photos').upsert(row, { onConflict: 'id' });
       if (ins.error) throw ins.error;
@@ -545,6 +550,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     },
     del: async function (id) {
       var p = photos[id]; if (!p) return;
+      if (!canDelPhoto(id)) return;
       delete photos[id];
       try {
         await sb.from('photos').update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', id);
@@ -584,7 +590,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     member = cached || { clinic_id: null, role: 'doctor', can_see_money: true };
     var total = 0, online = true;
     try {
-      var mr = await sb.from('clinic_members').select('clinic_id,role,can_see_money').limit(1);
+      var mr = await sb.from('clinic_members').select('clinic_id,role,can_see_money,is_admin').limit(1);
       if (mr.error) throw mr.error;
       if (mr.data && mr.data[0]) { member = mr.data[0]; lsSet(K_MEM, member); }
       total = await pull();
@@ -1034,9 +1040,10 @@ var histPid='';
 function histBox(){
   var e=$('f_hist');if(!e)return;
   var ids=Android.photosFor('h:'+histPid);
-  e.innerHTML=(ids.length?thumbs(ids,false)+'<div><button class="b s" style="padding:6px 12px" onclick="histRm()">Delete photo</button></div>':'<div class="muted">No photo</div>');
+  e.innerHTML=(ids.length?thumbs(ids,false)+(canPhoto(ids[0])?'<div><button class="b s" style="padding:6px 12px" onclick="histRm()">Delete photo</button></div>':''):'<div class="muted">No photo</div>');
 }
 function histRm(){
+  if(!canPhoto(Android.photosFor('h:'+histPid)[0]))return;
   if(!confirm('Delete the history photo?'))return;
   Android.photosFor('h:'+histPid).forEach(function(i){Android.del(i)});histBox();
 }
@@ -1093,9 +1100,11 @@ function patient(id){
 var MEDS=['بخاخ أنف (Nasal spray)','استنشاق (inhalation)','مونتيلوكاست (montelukast)','ستيرويد (steroid)','حديد (Iron)','كالسيوم (Calcium)','مضاد هيستامين (Antihistamines)','anti failure','مضاد صرع (Anti epileptic)'];
 var SYMS=['رشح/التهاب أنف (Rhinitis)','كحة (Cough)','حرارة (fever)','صداع (Headache)','نزيف (bleeding)','تورم غدد (LN swelling)','قيء (vomiting)','إسهال (diarrhea)','طفح جلدي (skin rash)','بكاء (crying)','إمساك (constipation)','ألم بطن (Abd pain)','ألم عظام (Bone ache)'];
 function chk(n,l,sel){sel=sel||[];return l.map(function(x,i){return '<label style="font-size:16px;color:#1b2b2c;margin-bottom:6px"><input type="checkbox" class="ck_'+n+'" value="'+i+'"'+(sel.indexOf(x)>-1?' checked':'')+' style="width:auto;margin:0 0 0 8px"> '+x+'</label>'}).join('')}
+function canPhoto(id){return window.canDelPhoto?window.canDelPhoto(id):true}
+function canVoice(v){return window.canDelVoice?window.canDelVoice(v):true}
 function picked(n,l){var r=[];document.querySelectorAll('.ck_'+n).forEach(function(c){if(c.checked)r.push(l[+c.value])});return r}
 var curPh=[];
-function thumbs(ids,del){return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del?'<button class="b d" style="position:absolute;top:2px;right:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+'</div>'}).join('')}
+function thumbs(ids,del){return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del&&canPhoto(id)?'<button class="b d" style="position:absolute;top:2px;right:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+'</div>'}).join('')}
 function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">No images</div>';
   var none='<div class="muted">No images</div>',a=$('ph_day'),b=$('ph_h');
   if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
@@ -1378,10 +1387,10 @@ function vRender(){
   var b=$('vbox');if(!b||!dayCur)return;
   var l=db.voices.filter(function(v){return v.pid===dayCur.pid&&v.date===dayCur.d}).sort(function(a,c){return a.t-c.t}),h='';
   l.forEach(function(v){
-    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(whoShort(v.by)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button> <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button></span></div><div id="vp_'+v.id+'"></div></div>';
+    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(whoShort(v.by)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
   });
   if(!l.length)h='<div class="muted" style="margin:6px 0">No recordings</div>';
-  if(l.length>1)h+='<button class="b s" style="margin:6px 0" onclick="vDelDay()">Delete all recordings from today ('+l.length+')</button>';
+  if(l.length>1&&l.every(canVoice))h+='<button class="b s" style="margin:6px 0" onclick="vDelDay()">Delete all recordings from today ('+l.length+')</button>';
   if(vPend&&vPend.pid===dayCur.pid&&vPend.d===dayCur.d)h+='<div class="card" style="background:#fff4d6"><div>The recording is on the phone but was not uploaded (network?)</div><button class="b" onclick="vRetry()">Retry upload</button></div>';
   b.innerHTML=h;vCtl();
 }
@@ -1452,7 +1461,7 @@ async function vSave(blob,secs,pid,d){
   try{
     var path=await Android.uploadVoice(id,blob,ext,type);
     vPend=null;
-    db.voices.push({id:id,pid:pid,date:d,path:path,mime:type,secs:Math.round(secs),bytes:blob.size,t:Date.now(),by:Android.me()});
+    db.voices.push({id:id,pid:pid,date:d,path:path,mime:type,secs:Math.round(secs),bytes:blob.size,t:Date.now(),by:Android.me(),owner:myId()});
     save();
   }catch(e){vPend={blob:blob,secs:secs,pid:pid,d:d};alert('Could not upload the recording. Check the network and tap "Retry upload".')}
   if(dayCur&&$('vbox'))vRender();
