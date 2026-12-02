@@ -1106,8 +1106,8 @@ function chartRender(pid){
   var p=P(pid),rows=chartOf(p).slice().sort(function(a,b){var x=(a.start||a.date||''),y=(b.start||b.date||'');return x<y?1:x>y?-1:0});
   if(!rows.length){e.innerHTML='<div class="muted">No drugs yet</div>';return}
   var th='padding:6px;text-align:left;font-size:12px;color:#456;white-space:nowrap;border-bottom:1px solid #dde',td='padding:2px';
-  var h='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;direction:ltr;min-width:660px"><tr>';
-  ['Date','Drug','Dose','Route','Frequency','Start','Stop','Notes',''].forEach(function(t){h+='<th style="'+th+'">'+t+'</th>'});
+  var h='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;direction:ltr;min-width:760px"><tr>';
+  ['Date','Drug','Dose','Route','Frequency','Start','Stop','Notes','Antibiotic / antifungal',''].forEach(function(t){h+='<th style="'+th+'">'+t+'</th>'});
   h+='</tr>';
   rows.forEach(function(r){
     var st=chartStopped(r),q=sq(pid),id=sq(r.id);
@@ -1123,6 +1123,7 @@ function chartRender(pid){
     h+='<td style="'+td+'">'+inp('start',r.start,'date')+'</td>';
     h+='<td style="'+td+'">'+inp('stop',r.stop,'date')+'</td>';
     h+='<td style="'+td+'">'+inp('notes',r.notes)+'</td>';
+    h+='<td style="'+td+';text-align:center"><input type="checkbox" id="ab_'+id+'"'+(chartAbx(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartAbxSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0"></td>';
     h+='<td style="'+td+';white-space:nowrap;padding:2px 6px">'+(st?'<span class="tag cancel">Stopped</span> ':'')+(canChartRow(r)?'<button class="b d" style="padding:6px 10px" onclick="chartDel(\''+q+'\',\''+id+'\')">'+DELI+'</button>':'')+'</td>';
     h+='</tr>';
   });
@@ -1140,8 +1141,14 @@ function chartEdit(pid,id,k,v){
   var r=chartOf(p).find(function(x){return x.id===id});if(!r)return;
   if(!canChartRow(r))return;
   r[k]=v;r.at=Date.now();chartDirty=true;
+  if(k==='drug'&&r.abx!==true&&r.abx!==false){var cb=$('ab_'+id);if(cb)cb.checked=isAbx(v)}
   var s=$('ch_s');if(s)s.textContent='...';
   clearTimeout(chartT);chartT=setTimeout(chartFlush,900);
+}
+function chartAbxSet(pid,id,v){
+  var p=P(pid);if(!p)return;
+  var r=chartOf(p).find(function(x){return x.id===id});if(!r||!canChartRow(r))return;
+  r.abx=!!v;r.at=Date.now();chartDirty=true;chartFlush();
 }
 function chartFlush(){
   if(!chartDirty)return;chartDirty=false;save();
@@ -1167,8 +1174,9 @@ function chartActive(pid){
 }
 function isAbx(name){
   var n=(name||'').toLowerCase();
-  return /cef|ceph|cefo|amox|ampi|augmentin|clav|penem|penicil|cillin|tazocin|piperacil|zosyn|mycin|micin|vanco|teico|linezolid|colisti|polymyxin|floxacin|metronidazole|flagyl|cotrimox|bactrim|sulfameth|doxycycl|tetracycl|tigecycl|aztreonam|rifamp|fusidic|fosfomycin|nitrofur|sulbactam|unasyn|sulperazon|tienam|meronem|invanz|targocid|zyvox|azithro|clarithro|erythro|clinda|gentam|amikac|tobra|streptomycin|chloramph|nystatin|fluconazole|amphoter|caspofung|voriconaz|acyclovir/.test(n);
+  return /cef|ceph|cefo|amox|ampi|augmentin|curam|clav|penem|meronam|merrem|tienam|invanz|penicil|cillin|tazocin|piperacil|zosyn|mycin|micin|amikin|garamycin|vanco|teico|targocid|linezolid|zyvox|colisti|colomycin|polymyxin|floxacin|cipro|tavanic|metronidazole|flagyl|cotrimox|bactrim|septrin|sulfameth|doxycycl|vibramycin|tetracycl|tigecycl|tygacil|aztreonam|rifamp|fusidic|fosfomycin|nitrofur|sulbactam|unasyn|sulperazon|cefobid|fortum|maxipime|claforan|rocephin|zinnat|azithro|zithromax|clarithro|klacid|erythro|clinda|dalacin|cleocin|gentam|amikac|tobra|streptomycin|chloramph|ospamox|flumox|hibiotic|amoxil|nystatin|fluconazole|diflucan|amphoter|ambisome|caspofung|cancidas|voriconaz|vfend|acyclovir|zovirax/.test(n);
 }
+function chartAbx(r){if(!r)return false;if(r.abx===true||r.abx===false)return r.abx;return isAbx(r.drug)}
 function chartDay(r){
   if(!r)return 0;
   var st=r.start||r.date;if(!st)return 0;
@@ -1181,7 +1189,7 @@ function patientExtras(id){
   if(act.length){
     h+='<div class="muted" style="margin-top:6px">Active today ('+act.length+')</div><ul style="margin:6px 0 0 18px;padding:0">';
     act.forEach(function(r){
-      var d=isAbx(r.drug)?chartDay(r):0;
+      var d=chartAbx(r)?chartDay(r):0;
       h+='<li style="margin-bottom:4px"><b>'+esc(r.drug)+'</b>'+((r.dose||'').trim()?' '+esc(r.dose):'')+(d?' <span class="muted">Day '+d+'</span>':'')+'</li>';
     });
     h+='</ul>';
