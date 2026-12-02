@@ -149,9 +149,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (el('cloudOut')) return;
     var b = document.createElement('button');
     b.id = 'cloudOut'; b.textContent = 'Sign out';
-    b.style.cssText = 'position:fixed;bottom:6px;left:6px;z-index:50;font-size:12px;padding:4px 8px;opacity:.7;border:1px solid #999;border-radius:6px;background:#fff';
+    var hd = document.querySelector('header');
+    if (hd) {
+      b.style.cssText = 'background:none;border:1px solid #ffffff99;color:#fff;font-size:13px;font-weight:normal;padding:5px 9px;border-radius:8px;flex:0 0 auto;margin:0';
+      hd.appendChild(b);
+    } else {
+      b.style.cssText = 'position:fixed;bottom:6px;left:6px;z-index:50;font-size:12px;padding:4px 8px;opacity:.7;border:1px solid #999;border-radius:6px;background:#fff';
+      document.body.appendChild(b);
+    }
     b.onclick = function () { if (confirm('Signing out clears data on this device. Continue?')) signOut(); };
-    document.body.appendChild(b);
   }
 
   async function passkeyIn() {
