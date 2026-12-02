@@ -1,4 +1,4 @@
-const CACHE = 'icu-v3';
+const CACHE = 'icu-v5';
 const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
