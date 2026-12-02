@@ -1101,7 +1101,7 @@ function patientExtras(id){
     h+='<div class="muted" style="margin-top:6px">Active today ('+act.length+')</div><ul style="margin:6px 0 0 18px;padding:0">';
     act.forEach(function(r){
       var d=chartDay(r);
-      h+='<li style="margin-bottom:4px"><b>'+esc(r.drug)+'</b>'+(r.dose?' '+esc(r.dose):'')+' <span class="muted">'+(d?'· Day '+d:'')+(r.freq?' · '+esc(r.freq):'')+'</span></li>';
+      h+='<li style="margin-bottom:4px"><b>'+esc(r.drug)+'</b>'+(r.dose?' '+esc(r.dose):'')+' <span class="muted">'+(d?'Day '+d:'')+'</span></li>';
     });
     h+='</ul>';
   } else {
