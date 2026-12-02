@@ -760,12 +760,17 @@ function ageOf(p){
   var y=Math.floor(m/12),r=m%12;return y+' years'+(r?' '+r+(r===1?' month':' months'):'');
 }
 var stack=[];
-function go(fn){stack.push(fn);fn()}
+function go(fn){stack.push(fn);try{history.pushState({d:stack.length},'')}catch(e){}fn()}
 function goBack(){
   if(locked)return false;
   if(stack.length<=1)return false;
-  stack.pop();stack[stack.length-1]();return true;
+  try{history.back()}catch(e){stack.pop();stack[stack.length-1]()}
+  return true;
 }
+window.addEventListener('popstate',function(){
+  if(stack.length>1){stack.pop();try{stack[stack.length-1]()}catch(e){}}
+});
+try{history.replaceState({d:1},'')}catch(e){}
 function setT(t,back){$('ttl').textContent=t;$('bk').style.display=back?'':'none';window.scrollTo(0,0)}
 function R(h){if(locked)return;try{dayFlush()}catch(e){}$('app').innerHTML=h}
 
@@ -1072,10 +1077,31 @@ function chartDel(pid,id){
   if(!confirm('Remove this drug from the chart?'))return;
   p.chart=chartOf(p).filter(function(x){return x.id!==id});save();chartRender(pid);
 }
+function chartActive(pid){
+  var p=P(pid);if(!p)return[];
+  var t=today();
+  return chartOf(p).filter(function(r){
+    if(!(r.drug||'').trim())return false;
+    var st=r.start||r.date||'';
+    if(st&&st>t)return false;
+    if(r.stop&&r.stop<t)return false;
+    return true;
+  });
+}
 function patientExtras(id){
-  var n=chartCount(id);
-  return '<div class="card"><div class="row"><b>Drug chart</b><span class="muted">'+(n?n+(n===1?' drug':' drugs'):'Empty')+'</span></div>'+
-   '<button class="b big" style="margin-top:8px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
+  var n=chartCount(id),act=chartActive(id);
+  var h='<div class="card"><div class="row"><b>Drug chart</b><span class="muted">'+(n?n+(n===1?' drug':' drugs'):'Empty')+'</span></div>';
+  if(act.length){
+    h+='<div class="muted" style="margin-top:6px">Active today ('+act.length+')</div><ul style="margin:6px 0 0 18px;padding:0">';
+    act.forEach(function(r){
+      h+='<li style="margin-bottom:3px"><b>'+esc(r.drug)+'</b>'+(r.dose?' '+esc(r.dose):'')+(r.freq?' <span class="muted">'+esc(r.freq)+'</span>':'')+'</li>';
+    });
+    h+='</ul>';
+  } else {
+    h+='<div class="muted" style="margin-top:6px">No drugs active today</div>';
+  }
+  h+='<button class="b big" style="margin-top:10px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
+  return h;
 }
 function vaccLateCount(){var n=0;db.patients.forEach(function(p){var d=dobOf(p);if(!d||monthsBetween(d,today())>72)return;var s=vaccStatus(p);if(s&&s.over.length)n++});return n?' ('+n+')':''}
 function apptCard(a){
