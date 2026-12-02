@@ -772,7 +772,7 @@ window.addEventListener('popstate',function(){
 });
 try{history.replaceState({d:1},'')}catch(e){}
 function setT(t,back){$('ttl').textContent=t;$('bk').style.display=back?'':'none';window.scrollTo(0,0)}
-function R(h){if(locked)return;try{dayFlush()}catch(e){}$('app').innerHTML=h}
+function R(h){if(locked)return;try{dayFlush()}catch(e){}try{cuFlush()}catch(e){}$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
@@ -1049,6 +1049,26 @@ function cuDel(pid,id,i){
   if(!confirm('Remove this culture entry?'))return;
   p.cultures=cuOf(p).filter(function(x){return x.id!==id});save();cuRender(pid);
 }
+function cuSorted(p){return cuOf(p).slice().sort(function(a,b){var x=a.date||'',y=b.date||'';return x<y?1:x>y?-1:(b.cat||b.at||0)-(a.cat||a.at||0)})}
+function cuCard(id){
+  var p=P(id),rows=cuSorted(p),n=rows.length;
+  var h='<div class="card"><div class="row"><b>Cultures</b><span class="muted">'+(n?n+(n===1?' entry':' entries'):'None')+'</span></div>';
+  rows.forEach(function(r){
+    var gs=(r.orgs||[]).filter(function(g){return (g.o||'').trim()||(g.s||'').trim()});
+    h+='<div style="margin-top:8px"><b>'+esc(r.type||'Culture')+'</b> <span class="muted">'+(r.date?fdate(r.date):'')+'</span>';
+    if(gs.length)gs.forEach(function(g){h+='<div style="margin-left:10px">'+(g.o?esc(g.o):'<span class="muted">No organism</span>')+((g.s||'').trim()?' <span class="muted">- '+esc(g.s.trim().replace(/\s*\n\s*/g,'; '))+'</span>':'')+'</div>'});
+    else h+='<div class="muted" style="margin-left:10px">No result yet</div>';
+    h+='</div>';
+  });
+  h+='<button class="b big" style="margin-top:10px" onclick="go(function(){cultures(\''+sq(id)+'\')})">Open cultures</button></div>';
+  return h;
+}
+function cultures(pid){
+  var p=P(pid);if(!p){goBack();return}
+  setT('Cultures - '+p.name,true);
+  R('<div class="card" id="cubox">'+cuHtml(pid)+'</div>');
+  cuFill(pid);
+}
 function patientExtras(id){
   var b=balanceOf(id);
   return '<div class="grid"><button class="b s" onclick="go(function(){vaccPatient(\''+id+'\')})">💉 التطعيمات</button><button class="b s" onclick="go(function(){growth(\''+id+'\')})">📈 النمو</button></div>'+
@@ -1169,8 +1189,7 @@ function patientExtras(id){
     h+='<div class="muted" style="margin-top:6px">No drugs active today</div>';
   }
   h+='<button class="b big" style="margin-top:10px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
-  h+='<div class="card" id="cubox">'+cuHtml(id)+'</div>';
-  setTimeout(function(){cuFill(id)},0);
+  h+=cuCard(id);
   return h;
 }
 function vaccLateCount(){var n=0;db.patients.forEach(function(p){var d=dobOf(p);if(!d||monthsBetween(d,today())>72)return;var s=vaccStatus(p);if(s&&s.over.length)n++});return n?' ('+n+')':''}
