@@ -992,6 +992,51 @@ function saveDrug(id){
 }
 function delDrug(id){if(!confirm('حذف الدواء؟'))return;db.drugs=db.drugs.filter(function(x){return x.id!==id});save();goBack()}
 /* ---- patient extras / reminders ---- */
+var CU_TYPES=['Blood','Urine','Sputum','Blood Biofire','Sputum Biofire','CSF','Culture'];
+var CU_RES=['Pending','Positive','Negative'];
+var cuDirty=false,cuT=null;
+function cuOf(p){if(!p)return[];if(!p.cultures)p.cultures=[];return p.cultures}
+function cuHtml(pid){
+  var p=P(pid),rows=cuOf(p).slice().sort(function(a,b){var x=a.date||'',y=b.date||'';return x<y?1:x>y?-1:(b.at||0)-(a.at||0)});
+  var q=sq(pid),h='<div class="row"><b>Cultures</b><span class="muted">'+(rows.length?rows.length+(rows.length===1?' entry':' entries'):'None')+'</span></div>';
+  rows.forEach(function(r){
+    var id=sq(r.id),ro=!canChartRow(r),dis=ro?' disabled':'';
+    var col=r.res==='Positive'?'background:#fde8e8;color:#b42318':r.res==='Negative'?'background:#e6f4ea;color:#1e7a3c':'background:#eef1f2;color:#456';
+    var opt=function(list,v,ph){return (ph?'<option value=""'+(v?'':' selected')+'>'+ph+'</option>':'')+list.map(function(t){return '<option'+(t===v?' selected':'')+'>'+esc(t)+'</option>'}).join('')};
+    h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px">'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
+      '<select'+dis+' onchange="cuEdit(\''+q+'\',\''+id+'\',\'type\',this.value,1)" style="margin:0;flex:1;min-width:130px">'+opt(CU_TYPES,r.type,'Select type')+'</select>'+
+      '<input type="date"'+dis+' value="'+esc(r.date||'')+'" onchange="cuEdit(\''+q+'\',\''+id+'\',\'date\',this.value)" style="margin:0;width:auto">'+
+      '<select'+dis+' onchange="cuEdit(\''+q+'\',\''+id+'\',\'res\',this.value,1)" style="margin:0;width:auto;font-weight:600;'+col+'">'+opt(CU_RES,r.res||'Pending')+'</select>'+
+      (ro?'':'<button class="b d" style="padding:6px 10px" onclick="cuDel(\''+q+'\',\''+id+'\')">'+DELI+'</button>')+'</div>'+
+      '<textarea'+dis+' rows="2" placeholder="Result" oninput="cuEdit(\''+q+'\',\''+id+'\',\'result\',this.value)" onblur="cuFlush()" style="margin:6px 0 0;width:100%;min-height:56px">'+esc(r.result||'')+'</textarea></div>';
+  });
+  h+='<button class="b big" style="margin-top:10px" onclick="cuAdd(\''+q+'\')">+ Add culture</button><div id="cu_s" class="muted" style="margin-top:4px"></div>';
+  return h;
+}
+function cuRender(pid){var e=$('cubox');if(e)e.innerHTML=cuHtml(pid)}
+function cuAdd(pid){
+  var p=P(pid);if(!p)return;
+  cuOf(p).push({id:'u'+uid(),pid:pid,type:'',date:today(),res:'Pending',result:'',
+    owner:(window.myId?window.myId():''),by:Android.me(),byName:(window.myName?window.myName():''),at:Date.now()});
+  save();cuRender(pid);
+}
+function cuEdit(pid,id,k,v,rerender){
+  var p=P(pid);if(!p)return;
+  var r=cuOf(p).find(function(x){return x.id===id});if(!r||!canChartRow(r))return;
+  r[k]=v;r.at=Date.now();cuDirty=true;
+  if(rerender){cuFlush();cuRender(pid);return}
+  var s=$('cu_s');if(s)s.textContent='...';
+  clearTimeout(cuT);cuT=setTimeout(cuFlush,900);
+}
+function cuFlush(){if(!cuDirty)return;cuDirty=false;save();var s=$('cu_s');if(s)s.textContent='Saved ✓'}
+function cuDel(pid,id){
+  var p=P(pid);if(!p)return;
+  var r=cuOf(p).find(function(x){return x.id===id});if(!r)return;
+  if(!canChartRow(r)){alert('Only the doctor who added this culture, or the admin, can remove it');return}
+  if(!confirm('Remove this culture entry?'))return;
+  p.cultures=cuOf(p).filter(function(x){return x.id!==id});save();cuRender(pid);
+}
 function patientExtras(id){
   var b=balanceOf(id);
   return '<div class="grid"><button class="b s" onclick="go(function(){vaccPatient(\''+id+'\')})">💉 التطعيمات</button><button class="b s" onclick="go(function(){growth(\''+id+'\')})">📈 النمو</button></div>'+
@@ -1112,6 +1157,7 @@ function patientExtras(id){
     h+='<div class="muted" style="margin-top:6px">No drugs active today</div>';
   }
   h+='<button class="b big" style="margin-top:10px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
+  h+='<div class="card" id="cubox">'+cuHtml(id)+'</div>';
   return h;
 }
 function vaccLateCount(){var n=0;db.patients.forEach(function(p){var d=dobOf(p);if(!d||monthsBetween(d,today())>72)return;var s=vaccStatus(p);if(s&&s.over.length)n++});return n?' ('+n+')':''}
