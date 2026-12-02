@@ -1088,13 +1088,20 @@ function chartActive(pid){
     return true;
   });
 }
+function chartDay(r){
+  if(!r)return 0;
+  var st=r.start||r.date;if(!st)return 0;
+  var n=Math.round((pdate(today())-pdate(st))/86400000)+1;
+  return n>0?n:1;
+}
 function patientExtras(id){
   var n=chartCount(id),act=chartActive(id);
   var h='<div class="card"><div class="row"><b>Drug chart</b><span class="muted">'+(n?n+(n===1?' drug':' drugs'):'Empty')+'</span></div>';
   if(act.length){
     h+='<div class="muted" style="margin-top:6px">Active today ('+act.length+')</div><ul style="margin:6px 0 0 18px;padding:0">';
     act.forEach(function(r){
-      h+='<li style="margin-bottom:3px"><b>'+esc(r.drug)+'</b>'+(r.dose?' '+esc(r.dose):'')+(r.freq?' <span class="muted">'+esc(r.freq)+'</span>':'')+'</li>';
+      var d=chartDay(r);
+      h+='<li style="margin-bottom:4px"><b>'+esc(r.drug)+'</b>'+(r.dose?' '+esc(r.dose):'')+' <span class="muted">'+(d?'· Day '+d:'')+(r.freq?' · '+esc(r.freq):'')+'</span></li>';
     });
     h+='</ul>';
   } else {
