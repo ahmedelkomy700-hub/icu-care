@@ -91,6 +91,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var money = {}, photos = {}, thumbs = {};
   function myId() { return (session && session.user && session.user.id) || ''; }
   function myName() { var m = (member && member.display_name) || ''; if (m) return m; var e = (session && session.user && session.user.email) || ''; return e ? e.split('@')[0] : ''; }
+  function namesIndex() {
+    try {
+      window.__names = window.__names || {};
+      var e = (session && session.user && session.user.email) || '';
+      var n = myName();
+      if (!e || !n) return;
+      window.__names[e] = n;
+      window.__names[e.split('@')[0]] = n;
+    } catch (err) {}
+  }
   window.myName = myName;
   function isAdmin() { return !!(member && member.is_admin); }
   function noVoice() { return !!(member && member.access_level === 'no_voice'); }
@@ -357,8 +367,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try {
       var a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { refreshLater = true; return; }
+      var y = window.scrollY || window.pageYOffset || 0;
+      window.__keepY = y;
       if (window.stack && window.stack.length) window.stack[window.stack.length - 1]();
       applyRole();
+      try { window.scrollTo(0, y); } catch (e2) {}
+      setTimeout(function () { try { window.scrollTo(0, y); } catch (e3) {} window.__keepY = null; }, 150);
     } catch (e) { warn('refresh', e); }
   }
 
@@ -598,11 +612,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   async function start() {
     var cached = lsGet(K_MEM, null);
     member = cached || { clinic_id: null, role: 'doctor', can_see_money: true };
+    namesIndex();
     var total = 0, online = true;
     try {
       var mr = await sb.from('clinic_members').select('clinic_id,role,can_see_money,is_admin,display_name,access_level').limit(1);
       if (mr.error) throw mr.error;
       if (mr.data && mr.data[0]) { member = mr.data[0]; lsSet(K_MEM, member); }
+      namesIndex();
       total = await pull();
     } catch (e) {
       online = false; warn('offline', e && e.message);
@@ -754,6 +770,23 @@ function P(id){return db.patients.find(function(p){return p.id===id})}
 function isSecUI(){return window.__role==='secretary'}
 var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function fdate(s){if(!s)return'';var a=s.split('-');var d=new Date(a[0],a[1]-1,a[2]);return DAYS[d.getDay()]+' '+a[2]+'/'+a[1]+'/'+a[0]}
+/* dd/mm/yyyy helpers: native date inputs render in the browser locale (mm/dd), so every date is a text field in dd/mm/yyyy */
+function dText(iso){var a=String(iso||'').slice(0,10).split('-');if(a.length!==3||!a[0])return'';return a[2]+'/'+a[1]+'/'+a[0]}
+function dParse(s){var m=String(s||'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return'';var d=+m[1],mo=+m[2],y=+m[3];if(mo<1||mo>12||d<1||d>31)return'';return y+'-'+p2(mo)+'-'+p2(d)}
+function dMask(el){var v=String(el.value||'').replace(/[^\d]/g,'').slice(0,8);el.value=v.length>4?v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4):(v.length>2?v.slice(0,2)+'/'+v.slice(2):v)}
+function dVal(el){return dParse(el&&el.value)}
+function tMask(el){var v=String(el.value||'').replace(/[^\d]/g,'').slice(0,4);el.value=v.length>2?v.slice(0,2)+':'+v.slice(2):v}
+function tVal(el){var m=String(el&&el.value||'').trim().match(/^(\d{1,2}):(\d{1,2})$/);if(!m)return'';return p2(Math.min(23,+m[1]))+':'+p2(Math.min(59,+m[2]))}
+function dField(id,iso,extra,ph){return '<input id="'+id+'" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="'+(ph||'dd/mm/yyyy')+'" value="'+esc(dText(iso))+'" oninput="dMask(this)" style="'+(extra||'')+'">'}
+/* display names: never show a raw account/email where a doctor's name belongs */
+function dispName(by,byName){
+  var n=String(byName||'').trim(),e=String(by||'').trim();
+  var map=window.__names||{};
+  if(n&&map[n])n=map[n];
+  if(!n&&e)n=map[e]||e;
+  if(n.indexOf('@')>-1)n=n.split('@')[0];
+  return n;
+}
 function ageOf(p){
   var m;
   if(p.dob){var a=p.dob.split('-'),n=new Date();m=(n.getFullYear()-a[0])*12+(n.getMonth()+1-a[1]);if(n.getDate()<a[2])m--}
@@ -776,8 +809,17 @@ window.addEventListener('popstate',function(){
   if(stack.length>1){stack.pop();try{stack[stack.length-1]()}catch(e){}}
 });
 try{history.replaceState({d:1},'')}catch(e){}
-function setT(t,back){$('ttl').textContent=t;$('bk').style.display=back?'':'none';window.scrollTo(0,0)}
-function R(h){if(locked)return;try{dayFlush()}catch(e){}try{cuFlush()}catch(e){}$('app').innerHTML=h}
+function setT(t,back){$('ttl').textContent=t;$('bk').style.display=back?'':'none';if(window.__keepY==null)window.scrollTo(0,0)}
+function R(h){
+  if(locked)return;
+  try{dayFlush()}catch(e){}try{cuFlush()}catch(e){}
+  var y=(window.__keepY!=null)?window.__keepY:(window.scrollY||window.pageYOffset||0);
+  var ae=document.activeElement,fid=(ae&&ae.id)?ae.id:'',sel=null;
+  try{if(fid&&ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))sel=[ae.selectionStart,ae.selectionEnd]}catch(e){}
+  $('app').innerHTML=h;
+  try{window.scrollTo(0,y);requestAnimationFrame(function(){try{window.scrollTo(0,y)}catch(e){}})}catch(e){}
+  if(fid){var el=document.getElementById(fid);if(el&&el!==document.activeElement){try{el.focus({preventScroll:true});if(sel&&el.setSelectionRange)el.setSelectionRange(sel[0],sel[1])}catch(e){}}}
+}
 
 /* ===== v3 ===== */
 function mig(d){
@@ -852,7 +894,7 @@ function vaccPatient(pid){
     var d=addMonths(dob,+v.m),given=g[v.id];
     var st=given?'<span class="tag done">تم '+given+'</span>':(d<t?'<span class="tag cancel">متأخر</span>':(d<=addDays(t,14)?'<span class="tag">قريب</span>':'<span class="tag">قادم</span>'));
     h+='<div class="card"><div class="row"><b>'+esc(v.name)+'</b>'+st+'</div><div class="muted">الموعد: '+d+' (عمر '+v.m+' شهر)</div>'+
-     '<div class="row" style="margin-top:6px;gap:6px"><input type="date" value="'+(given||'')+'" max="'+t+'" style="margin:0" onchange="setVg(\''+pid+'\',\''+v.id+'\',this.value)">'+
+     '<div class="row" style="margin-top:6px;gap:6px"><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+esc(dText(given))+'" style="margin:0" oninput="dMask(this)" onchange="var dv=dVal(this);if(dv)setVg(\''+pid+'\',\''+v.id+'\',dv)">'+
      (given?'<button class="b s" onclick="setVg(\''+pid+'\',\''+v.id+'\',\'\')">Cancel</button>':'<button class="b" onclick="setVg(\''+pid+'\',\''+v.id+'\',today())">تم اليوم</button>')+'</div></div>';
   });
   R(h);
@@ -936,7 +978,7 @@ function fees(d){
   var day=db.visits.filter(function(v){return v.date===d}),mo=db.visits.filter(function(v){return v.date.slice(0,7)===d.slice(0,7)});
   var a=feeSum(day),b=feeSum(mo);
   function box(t,s){return '<div class="card"><b>'+t+'</b><div class="row"><span>عدد الكشوفات</span><b>'+s.n+'</b></div><div class="row"><span>إجمالي الكشف</span><b>'+s.f+'</b></div><div class="row"><span>المحصّل</span><b style="color:#1d6b2c">'+s.p+'</b></div><div class="row"><span>غير مدفوع</span><b style="color:'+(s.u>0?'#c0392b':'#1b2b2c')+'">'+s.u+'</b></div></div>'}
-  var h='<input type="date" value="'+d+'" onchange="fees(this.value)">'+box('اليوم - '+fdate(d),a)+box('الشهر - '+d.slice(0,7),b);
+  var h='<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+esc(dText(d))+'" oninput="dMask(this)" onchange="var v=dVal(this);if(v)fees(v)">'+box('اليوم - '+fdate(d),a)+box('الشهر - '+d.slice(0,7),b);
   h+='<div class="muted" style="margin-bottom:8px">الحساب بتاريخ الكشف. أي دفعة تُسجَّل لاحقا تُحسب في يوم الكشف الأصلي.</div>';
   if(day.length){h+='<h3>كشوفات اليوم</h3>';day.forEach(function(v){var p=P(v.pid);h+='<div class="card" onclick="go(function(){visitView(\''+v.id+'\')})"><div class="row"><b>'+esc(p?p.name:'؟')+'</b><span>'+(+v.fee||0)+' / '+paidOf(v)+'</span></div></div>'})}
   var bal=[];db.patients.forEach(function(p){var u=balanceOf(p.id);if(u>0)bal.push({p:p,u:u})});bal.sort(function(x,y){return y.u-x.u});
@@ -1010,7 +1052,7 @@ function cuHtml(pid){
     h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px">'+
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
       '<select'+dis+' onchange="cuEdit(\''+q+'\',\''+id+'\',-1,\'type\',this.value)" style="margin:0;flex:1;min-width:130px"><option value=""'+(r.type?'':' selected')+'>Select type</option>'+opt+'</select>'+
-      '<input type="date"'+dis+' value="'+esc(r.date||'')+'" onchange="cuEdit(\''+q+'\',\''+id+'\',-1,\'date\',this.value)" style="margin:0;width:auto">'+
+      '<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy"'+dis+' value="'+esc(dText(r.date))+'" oninput="dMask(this)" onchange="cuEdit(\''+q+'\',\''+id+'\',-1,\'date\',dVal(this))" style="margin:0;width:auto">'+
       (ro?'':'<button class="b d" style="padding:6px 10px" onclick="cuDel(\''+q+'\',\''+id+'\',-1)">'+DELI+'</button>')+'</div>';
     cuOrgs(r).forEach(function(g,i){
       h+='<div style="margin-top:8px;padding:8px;background:#f4f8f8;border-radius:9px">'+
@@ -1167,12 +1209,12 @@ function remHtml(pid){
   rows.forEach(function(r){
     var due=remDue(r),ed=remCanEdit(r),id=sq(r.id);
     var tag=r.done?'<span class="tag done">Done</span>':due?'<span class="tag" style="background:#fde8e8;color:#b42318">Due</span>':'<span class="tag">Upcoming</span>';
-    h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px'+(r.done?';opacity:.6':'')+'"><div class="row"><b>'+esc(r.subject)+'</b>'+tag+'</div><div class="muted">'+esc(remFmt(r.due))+(r.byName?' - set by '+esc(r.byName):'')+'</div>'+
+    h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px'+(r.done?';opacity:.6':'')+'"><div class="row"><b>'+esc(r.subject)+'</b>'+tag+'</div><div class="muted">'+esc(remFmt(r.due))+(r.byName?' - set by '+esc(dispName(r.by,r.byName)):'')+'</div>'+
       (ed?'<div class="row" style="gap:8px;margin-top:6px">'+(r.done?'':'<button class="b s" style="flex:1" onclick="remDone(\''+q+'\',\''+id+'\',1)">Done</button>')+'<button class="b d" style="padding:6px 10px" onclick="remDel(\''+q+'\',\''+id+'\')">'+DELI+'</button></div>':'')+'</div>';
   });
   var d=new Date(Date.now()+3600000);d.setMinutes(0,0,0);
   var dv=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':00';
-  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="rm_s" placeholder="What to do (e.g. draw this lab test)" style="margin:0 0 6px"><input id="rm_t" type="datetime-local" value="'+dv+'" style="margin:0 0 6px"><button class="b big" onclick="remAdd(\''+q+'\')">+ Add reminder</button></div>';
+  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="rm_s" placeholder="What to do (e.g. draw this lab test)" style="margin:0 0 6px"><div class="row" style="gap:6px;margin:0 0 6px"><input id="rm_d" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+dText(dv.slice(0,10))+'" oninput="dMask(this)" style="margin:0;flex:2"><input id="rm_t" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:MM" value="'+dv.slice(11,16)+'" oninput="tMask(this)" style="margin:0;flex:1"></div><button class="b big" onclick="remAdd(\''+q+'\')">+ Add reminder</button></div>';
   var pm=remPerm();
   h+='<div class="muted" style="margin-top:8px;font-size:13px">Everyone sees the reminder. Only the doctor who set it gets the notification. The notification shows this text and the patient name.</div>';
   if(pm==='granted')h+='<div class="muted" style="font-size:13px">Notifications are on for this phone.</div>';
@@ -1184,7 +1226,8 @@ function remCard(id){return '<div class="card" id="rembox" data-pid="'+esc(id)+'
 function remRender(pid){var e=$('rembox');if(e&&e.getAttribute('data-pid')===pid)e.innerHTML=remHtml(pid)}
 function remAdd(pid){
   var p=P(pid);if(!p)return;
-  var s=($('rm_s').value||'').trim(),t=$('rm_t').value;
+  var s=($('rm_s').value||'').trim();
+  var dd=dVal($('rm_d')),tt=tVal($('rm_t'))||'09:00',t=dd?(dd+'T'+tt):'';
   if(!s){alert('Enter the reminder subject');return}
   if(!t){alert('Pick the date and time');return}
   remOf(p).push({id:'m'+uid(),pid:pid,subject:s,due:t,done:false,owner:remMe(),by:Android.me(),byName:(window.myName?window.myName():''),at:Date.now()});
@@ -1214,10 +1257,10 @@ function patientExtras(id){
 }
 function dayRemCard(){
   var c=(Android.reminderCfg?Android.reminderCfg():'0,8,0').split(',');
-  return '<div class="card"><b>Daily appointment reminder</b><p class="muted">A daily notification of the day appointments. On the lock screen only the count shows, without names. If it does not appear, open the phone settings and turn on notifications for the app.</p><label style="font-size:16px;color:#1b2b2c"><input type="checkbox" id="rm_on" '+(c[0]==='1'?'checked':'')+' onchange="saveRem()" style="width:auto;margin:0 0 0 8px">Turn on the reminder</label><label>Time</label><input type="time" id="rm_t" value="'+pad(+c[1])+':'+pad(+c[2])+'" onchange="saveRem()"></div>';
+  return '<div class="card"><b>Daily appointment reminder</b><p class="muted">A daily notification of the day appointments. On the lock screen only the count shows, without names. If it does not appear, open the phone settings and turn on notifications for the app.</p><label style="font-size:16px;color:#1b2b2c"><input type="checkbox" id="rm_on" '+(c[0]==='1'?'checked':'')+' onchange="saveRem()" style="width:auto;margin:0 0 0 8px">Turn on the reminder</label><label>Time</label><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:MM" id="rm_t" value="'+pad(+c[1])+':'+pad(+c[2])+'" oninput="tMask(this)" onchange="saveRem()"></div>';
 }
 function saveRem(){
-  var t=($('rm_t').value||'08:00').split(':'),on=$('rm_on').checked;
+  var t=(tVal($('rm_t'))||'08:00').split(':'),on=$('rm_on').checked;
   Android.setReminder(on,+t[0],+t[1]);syncAppts();if(on)Android.askNotif();
 }
 
@@ -1249,7 +1292,8 @@ function chartRender(pid){
   rows.forEach(function(r){
     var st=chartStopped(r),q=sq(pid),id=sq(r.id);
     var inp=function(k,v,type){
-      return '<input '+(type==='date'?'type="date" ':'')+'value="'+esc(v)+'" oninput="chartEdit(\''+q+'\',\''+id+'\',\''+k+'\',this.value)" onblur="chartFlush()" style="margin:0;padding:6px;font-size:14px;width:100%;min-width:92px;'+(st?'color:#889;background:#f7f9f9':'')+'">';
+      if(type==='date')return '<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+esc(dText(v))+'" oninput="dMask(this)" onchange="chartEdit(\''+q+'\',\''+id+'\',\''+k+'\',dVal(this))" onblur="chartFlush()" style="margin:0;padding:6px;font-size:14px;width:100%;min-width:92px;'+(st?'color:#889;background:#f7f9f9':'')+'">';
+      return '<input value="'+esc(v)+'" oninput="chartEdit(\''+q+'\',\''+id+'\',\''+k+'\',this.value)" onblur="chartFlush()" style="margin:0;padding:6px;font-size:14px;width:100%;min-width:92px;'+(st?'color:#889;background:#f7f9f9':'')+'">';
     };
     h+='<tr'+(st?' style="opacity:.6"':'')+'>';
     h+='<td style="'+td+'">'+inp('date',r.date,'date')+'</td>';
@@ -1412,7 +1456,7 @@ function patientForm(id){
    '<label>Weight (kg)</label><input type="number" step="0.1" min="0" inputmode="decimal" id="f_wt" value="'+esc(p.weight)+'">'+
    '<label style="color:#c0392b;font-weight:bold">⚠️ Allergy</label><input id="f_al" value="'+esc(p.allergy)+'">'+
    '<label>Diagnosis</label><textarea id="f_dx" style="min-height:60px">'+esc(p.dx)+'</textarea>'+
-   '<label>Admission date</label><input type="date" id="f_adm" value="'+esc(p.admDate)+'">'+
+   '<label>Admission date</label><input id="f_adm" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+esc(dText(p.admDate))+'" oninput="dMask(this)">'+
    '<label>Notes</label><textarea id="f_h">'+esc(p.history)+'</textarea>'+
    '<label>History photo</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" style="flex:1" onclick="histTarget();Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="histTarget();Android.gallery()">Gallery</button></div><div id="f_hist"></div>'+
    '<button class="b big" style="margin-top:10px" onclick="savePatient(\''+(id||'')+'\')">Save</button>'+
@@ -1424,7 +1468,7 @@ function savePatient(id){
   var n=$('f_name').value.trim();if(!n){alert('Enter the patient name');return}
   var y=$('f_ay').value.trim(),mo=$('f_amo').value.trim();
   var tm=(y===''&&mo==='')?'':String((+y||0)*12+(+mo||0));
-  var o={name:n,code:$('f_code').value.trim(),ageY:y,ageM:mo,ageMonths:tm,dob:'',weight:$('f_wt').value.trim(),allergy:$('f_al').value.trim(),dx:$('f_dx').value.trim(),admDate:$('f_adm').value,history:$('f_h').value};
+  var o={name:n,code:$('f_code').value.trim(),ageY:y,ageM:mo,ageMonths:tm,dob:'',weight:$('f_wt').value.trim(),allergy:$('f_al').value.trim(),dx:$('f_dx').value.trim(),admDate:dVal($('f_adm')),history:$('f_h').value};
   if(id){Object.assign(P(id),o)}else{o.id=histPid;o.created=today();db.patients.push(o);id=o.id}
   save();stack.pop();
   go(function(){patient(id)});
@@ -1473,7 +1517,7 @@ function labSheetHtml(pid){
     if(r.date!==lastD){lastD=r.date;h+='<div style="margin-top:10px;font-weight:bold;color:#0f5b5b">'+(r.date?esc(fdate(r.date)):'بدون تاريخ')+'</div>'}
     h+='<div style="border-top:1px solid #dde;margin-top:6px;padding-top:6px">'+
       '<div class="row"><b dir="auto">'+esc(r.test||'تحليل (صورة)')+'</b><span dir="auto"><b>'+esc(r.val||'')+'</b>'+(r.unit?' <span class="muted">'+esc(r.unit)+'</span>':'')+'</span></div>'+
-      '<div class="muted" style="font-size:13px">'+esc(labWhen(r))+(r.byName?' - '+esc(r.byName):'')+'</div>'+
+      '<div class="muted" style="font-size:13px">'+esc(labWhen(r))+(r.byName?' - '+esc(dispName(r.by,r.byName)):'')+'</div>'+
       (ph.length?'<div style="margin-top:4px">'+thumbs(ph,false)+'</div>':'')+
       '<div class="row" style="gap:8px;margin-top:6px">'+
         '<button class="b s" style="padding:6px 10px" onclick="labShot(\''+sq(pid)+'\',\''+sq(r.id)+'\',1)">📷</button>'+
@@ -1485,7 +1529,7 @@ function labSheetHtml(pid){
 }
 function labFormHtml(pid){
   return '<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px">'+
-    '<input id="lb_d" type="date" value="'+today()+'" style="margin:0 0 6px">'+
+    '<input id="lb_d" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+dText(today())+'" oninput="dMask(this)" style="margin:0 0 6px">'+
     '<input id="lb_t" placeholder="Test (CBC, Na, K, CRP...)" dir="auto" style="margin:0 0 6px">'+
     '<div class="row" style="gap:8px;margin:0 0 6px"><input id="lb_v" placeholder="Result" dir="auto" style="flex:2;margin:0"><input id="lb_u" placeholder="Unit" dir="auto" style="flex:1;margin:0"></div>'+
     '<button class="b big s" style="width:100%" onclick="labAdd(\''+sq(pid)+'\')">إضافة</button>'+
@@ -1506,7 +1550,7 @@ function labRender(pid){
 }
 function labAdd(pid){
   var p=P(pid);if(!p)return;
-  var d=($('lb_d')&&$('lb_d').value)||today();
+  var d=dVal($('lb_d'))||today();
   var t=($('lb_t').value||'').trim(),v=($('lb_v').value||'').trim(),u=($('lb_u').value||'').trim();
   if(!t&&!v){alert('اكتب اسم التحليل أو النتيجة');return}
   labOf(p).push({id:'lb'+uid(),date:d,test:t,val:v,unit:u,at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')});
@@ -1515,7 +1559,7 @@ function labAdd(pid){
 }
 function labAddPhoto(pid,cam){
   var p=P(pid);if(!p)return;
-  var d=($('lb_d')&&$('lb_d').value)||today();
+  var d=dVal($('lb_d'))||today();
   var e={id:'lb'+uid(),date:d,test:'',val:'',unit:'',at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')};
   labOf(p).push(e);save();labRender(pid);
   labShot(pid,e.id,cam);
@@ -1556,11 +1600,12 @@ function reopenPatient(id){
 /* ---- free text note (saved with the patient) ---- */
 var freeT=null;
 function freeStamp(p){
-  return p.freeNoteAt?('آخر تعديل: '+esc(fdate(p.freeNoteAt.slice(0,10)))+' '+esc(p.freeNoteAt.slice(11,16))+(p.freeNoteByName?' - '+esc(p.freeNoteByName):'')):'بيتحفظ تلقائي';
+  return p.freeNoteAt?('آخر تعديل: '+esc(fdate(p.freeNoteAt.slice(0,10)))+' '+esc(p.freeNoteAt.slice(11,16))+(p.freeNoteByName?' - '+esc(dispName(p.freeNoteBy,p.freeNoteByName)):'')):'بيتحفظ تلقائي';
 }
 function consCard(id){
   var p=P(id);if(!p)return'';
   var n=noteLogOf(p).length;
+  p.freeNoteSeen=(p.freeNote||'');
   return '<div class="card" id="consbox" data-pid="'+esc(id)+'">'+
     '<div class="row"><b>Consultations</b><span class="muted" id="cons_n">'+(n?n+(n===1?' note':' notes'):'None')+'</span></div>'+
     '<textarea id="fn_t" data-pid="'+esc(id)+'" dir="auto" placeholder="اكتب ملاحظة الكونسلتيشن..." style="margin-top:8px;min-height:110px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit" oninput="freeSave(\''+sq(id)+'\')" onblur="freeSaveNow(\''+sq(id)+'\')">'+esc(p.freeNote||'')+'</textarea>'+
@@ -1577,11 +1622,14 @@ function freeSave(id){
 }
 function freeSaveNow(id){
   var p=P(id),e=$('fn_t');if(!p)return;
-  if(e)p.freeNote=e.value;
+  var v=e?e.value:(p.freeNote||'');
   clearTimeout(freeT);
+  if(v===(p.freeNoteSeen==null?(p.freeNote||''):p.freeNoteSeen)){p.freeNote=v;return}
+  p.freeNote=v;p.freeNoteSeen=v;
   var d=new Date();
   p.freeNoteAt=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes());
   p.freeNoteByName=(window.myName?window.myName():'');
+  p.freeNoteBy=(window.myId?window.myId():'');
   save();
   var s=$('fn_s');if(s)s.textContent=freeStamp(p);
 }
@@ -1600,7 +1648,7 @@ function noteLogHtml(pid){
     var del=canChartRow({owner:r.by})?'<button class="b d" style="padding:6px 10px;margin-top:6px" onclick="noteDel(\''+sq(pid)+'\',\''+sq(r.id)+'\')">'+DELI+'</button>':'';
     h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px">'+
       '<div class="row"><b>'+esc(r.title||'ملاحظة')+'</b><span class="muted">'+esc(noteWhen(r))+'</span></div>'+
-      (r.byName?'<div class="muted" style="font-size:13px">'+esc(r.byName)+'</div>':'')+
+      (r.byName?'<div class="muted" style="font-size:13px">'+esc(dispName(r.by,r.byName))+'</div>':'')+
       (r.text?'<div dir="auto" style="white-space:pre-wrap;margin-top:4px">'+esc(r.text)+'</div>':'')+del+'</div>';
   });
   h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="nl_t" placeholder="عنوان قصير" style="margin:0 0 6px"><textarea id="nl_x" dir="auto" placeholder="اكتب الملاحظة" style="margin:0 0 6px;min-height:80px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit"></textarea><button class="b big s" style="width:100%" onclick="noteAdd(\''+sq(pid)+'\')">إضافة الملاحظة</button></div>';
@@ -1634,7 +1682,7 @@ function canPhoto(id){return window.canDelPhoto?window.canDelPhoto(id):true}
 function canVoice(v){return window.canDelVoice?window.canDelVoice(v):true}
 function picked(n,l){var r=[];document.querySelectorAll('.ck_'+n).forEach(function(c){if(c.checked)r.push(l[+c.value])});return r}
 var curPh=[];
-function nameCap(id){var m=window.photoMeta?window.photoMeta(id):null;return m&&m.owner_name?'<div style="font-size:11px;color:#667;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(m.owner_name)+'</div>':''}
+function nameCap(id){var m=window.photoMeta?window.photoMeta(id):null;return m&&m.owner_name?'<div style="font-size:11px;color:#667;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(dispName('',m.owner_name))+'</div>':''}
 function thumbs(ids,del){return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del&&canPhoto(id)?'<button class="b d" style="position:absolute;top:2px;right:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+nameCap(id)+'</div>'}).join('')}
 function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">No images</div>';
   var none='<div class="muted">No images</div>',a=$('ph_day'),b=$('ph_h');
@@ -1648,7 +1696,7 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
   var p=P(pid);var v=vid?db.visits.find(function(x){return x.id===vid}):{date:today(),weight:'',height:'',temp:'',complaint:'',exam:'',diagnosis:'',rx:'',notes:'',next:'',fee:'',meds:[],medsOther:'',syms:[],symsOther:'',pos:'',labs:'',ill:'',hc:'',paid:''};
   curPh=(v.photos||[]).slice();
   setT(vid?'تعديل الزيارة':'كشف جديد - '+p.name,true);
-  R('<div class="card"><label>التاريخ</label><input type="date" id="v_d" value="'+esc(v.date)+'">'+
+  R('<div class="card"><label>التاريخ</label><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" id="v_d" value="'+esc(dText(v.date))+'" oninput="dMask(this)">'+
    '<div class="grid"><div><label>الوزن (كجم)</label><input type="number" step="0.01" id="v_w" value="'+esc(v.weight)+'"></div>'+
    '<div><label>الطول (سم)</label><input type="number" step="0.1" id="v_h" value="'+esc(v.height)+'"></div>'+
    '<div><label>الحرارة</label><input type="number" step="0.1" id="v_t" value="'+esc(v.temp)+'"></div>'+
@@ -1666,12 +1714,12 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<label>التحاليل والأشعة (Labs)</label><textarea id="v_labs">'+esc(v.labs)+'</textarea>'+
    '<label>صور (روشتة مكتوبة بخط اليد، تحاليل، أشعة...)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" style="flex:1" onclick="Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="Android.gallery()">Gallery</button></div><div id="phbox" style="margin-bottom:10px"></div>'+
    '<label>ملاحظات وخطة (Notes, plan)</label><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
-   '<label>موعد المتابعة (اختياري)</label><input type="date" id="v_nx" value="'+esc(v.next)+'">'+
+   '<label>موعد المتابعة (اختياري)</label><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" id="v_nx" value="'+esc(dText(v.next))+'" oninput="dMask(this)">'+
    '<button class="b big" onclick="saveVisit(\''+pid+'\',\''+(vid||'')+'\',\''+(aid||'')+'\')">Save</button></div>');
   phBox();
 }
 function saveVisit(pid,vid,aid){
-  var o={date:$('v_d').value||today(),weight:$('v_w').value,height:$('v_h').value,temp:$('v_t').value,fee:$('v_fee').value,complaint:$('v_c').value,pos:$('v_pos').value,labs:$('v_labs').value,ill:$('v_ill').value,meds:picked('m',MEDS),medsOther:$('v_mo').value.trim(),syms:picked('s',SYMS),symsOther:$('v_so').value.trim(),diagnosis:$('v_dx').value.trim(),rx:$('v_rx').value,notes:$('v_n').value,next:$('v_nx').value,photos:curPh.slice(),hc:$('v_hc').value,paid:$('v_paid').value};
+  var o={date:dVal($('v_d'))||today(),weight:$('v_w').value,height:$('v_h').value,temp:$('v_t').value,fee:$('v_fee').value,complaint:$('v_c').value,pos:$('v_pos').value,labs:$('v_labs').value,ill:$('v_ill').value,meds:picked('m',MEDS),medsOther:$('v_mo').value.trim(),syms:picked('s',SYMS),symsOther:$('v_so').value.trim(),diagnosis:$('v_dx').value.trim(),rx:$('v_rx').value,notes:$('v_n').value,next:dVal($('v_nx')),photos:curPh.slice(),hc:$('v_hc').value,paid:$('v_paid').value};
   var oldNext='';
   if(vid){var ex=db.visits.find(function(x){return x.id===vid});oldNext=ex.next;Object.assign(ex,o)}else{o.id=uid();o.pid=pid;db.visits.push(o);vid=o.id}
   if(aid){var a=db.appts.find(function(x){return x.id===aid});if(a)a.status='تم'}
@@ -1706,7 +1754,7 @@ function delVisit(vid){
 function appts(d){
   setT('المواعيد',true);
   var l=db.appts.filter(function(a){return a.date===d}).sort(function(a,b){return a.time<b.time?-1:1});
-  var h='<input type="date" id="ad" value="'+d+'" onchange="appts(this.value)">';
+  var h='<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" id="ad" value="'+esc(dText(d))+'" oninput="dMask(this)" onchange="var dv=dVal(this);if(dv)appts(dv)">';
   if(!l.length)h+='<div class="card muted">لا توجد مواعيد في هذا اليوم</div>';
   l.forEach(function(a){h+=apptCard(a)});
   h+='<button class="fab" onclick="go(function(){apptForm(null,null,\''+d+'\')})">+ موعد</button>';
@@ -1719,8 +1767,8 @@ function apptForm(id,pid,date){
   var opts='<option value="">اختر الطفل</option>';
   db.patients.slice().sort(function(x,y){return x.name<y.name?-1:1}).forEach(function(p){opts+='<option value="'+p.id+'"'+(p.id===a.pid?' selected':'')+'>'+esc(p.name)+'</option>'});
   R('<div class="card"><label>الطفل</label><select id="a_p">'+opts+'</select>'+
-   '<label>التاريخ</label><input type="date" id="a_d" value="'+a.date+'">'+
-   '<label>Time</label><input type="time" id="a_t" value="'+a.time+'">'+
+   '<label>التاريخ</label><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" id="a_d" value="'+esc(dText(a.date))+'" oninput="dMask(this)">'+
+   '<label>Time</label><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:MM" id="a_t" value="'+esc(a.time)+'" oninput="tMask(this)">'+
    '<label>السبب</label><input id="a_r" value="'+esc(a.reason)+'">'+
    (id?'<label>الحالة</label><select id="a_s">'+['محجوز','تم','ملغي'].map(function(s){return'<option'+(s===a.status?' selected':'')+'>'+s+'</option>'}).join('')+'</select>':'')+
    '<button class="b big" onclick="saveAppt(\''+(id||'')+'\')">Save</button>'+
@@ -1728,7 +1776,7 @@ function apptForm(id,pid,date){
 }
 function saveAppt(id){
   var pid=$('a_p').value;if(!pid){alert('اختر الطفل');return}
-  var o={pid:pid,date:$('a_d').value,time:$('a_t').value||'12:00',reason:$('a_r').value.trim()};
+  var o={pid:pid,date:dVal($('a_d')),time:tVal($('a_t'))||'12:00',reason:$('a_r').value.trim()};
   if(!o.date){alert('اختر التاريخ');return}
   var same=db.appts.some(function(a){return a.id!==id&&a.date===o.date&&a.time===o.time&&a.status==='محجوز'});
   if(same&&!confirm('يوجد موعد آخر في نفس الوقت. حفظ على أي حال؟'))return;
@@ -1786,7 +1834,7 @@ function gasHtml(){
   var inp=function(i,k,v){return '<input inputmode="decimal" value="'+esc(v)+'" oninput="gasEdit('+i+',\''+k+'\',this.value)" onblur="dayFlush()" style="margin:0;padding:7px 1px;text-align:center;direction:ltr;width:100%;min-width:0;font-size:15px">'};
   var rows=[['ph','pH'],['pco2','pCO2'],['hco3','HCO3'],['lac','Lactate']];
   var h='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="border-collapse:collapse;direction:ltr"><tr><td style="padding:1px;min-width:44px"></td>';
-  gasCur.forEach(function(g,i){h+='<td style="'+c+'"><input type="time" value="'+esc(g.t)+'" oninput="gasEdit('+i+',\'t\',this.value)" onblur="dayFlush()" class="gt" style="margin:0;padding:7px 0;width:100%;min-width:0;font-size:12px;text-align:center;direction:ltr"></td>'});
+  gasCur.forEach(function(g,i){h+='<td style="'+c+'"><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:MM" value="'+esc(g.t)+'" oninput="tMask(this)" onchange="gasEdit('+i+',\'t\',tVal(this))" onblur="dayFlush()" class="gt" style="margin:0;padding:7px 0;width:100%;min-width:0;font-size:12px;text-align:center;direction:ltr"></td>'});
   h+='</tr>';
   rows.forEach(function(r){
     h+='<tr><th style="padding:2px 6px 2px 0;text-align:left;font-size:13px;white-space:nowrap">'+r[1]+'</th>';
@@ -1819,14 +1867,14 @@ function daySecHtml(){
     var x=addDays(ws,i),sel=x===d,has=dayHas(pid,x);
     h+='<button onclick="daySel(\''+q+'\',\''+x+'\')" style="border:0;border-radius:10px;padding:8px 0;font-size:12px;line-height:1.4;background:'+(sel?'#0f8b8d':(x===today()?'#cfe7e7':'#eef4f4'))+';color:'+(sel?'#fff':'#1b2b2c')+'">'+DAYS[pdate(x).getDay()]+'<br><b style="font-size:16px">'+(+x.slice(8))+'</b><br>'+(has?'●':'&nbsp;')+'</button>';
   }
-  h+='</div><input type="date" value="'+d+'" style="margin-bottom:0" onchange="if(this.value)daySel(\''+q+'\',this.value)"></div>';
+  h+='</div><input type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+esc(dText(d))+'" style="margin-bottom:0" oninput="dMask(this)" onchange="var dv=dVal(this);if(dv)daySel(\''+q+'\',dv)"></div>';
   var r=DR(pid,d)||{};gasCur=JSON.parse(JSON.stringify(r.gasRows||[]));
   h+='<div class="card"><b>'+fdate(d)+'</b> <span class="muted" id="dy_s"></span>'+
    '<label>Labs</label><textarea id="dy_l" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.labs)+'</textarea>'+
    (r.gas?'<label>Blood gases (old note)</label><div style="background:#f4f7f7;border-radius:10px;padding:8px;white-space:pre-wrap">'+esc(r.gas)+'</div>':'')+
    '<label>Blood gases</label><div id="gasbox">'+gasHtml()+'</div>'+
    '<label>Updates</label><textarea id="dy_u" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.upd)+'</textarea>'+
-   (r.by?'<div class="muted">Last edited: '+esc(r.byName||whoShort(r.by))+'</div>':'')+'</div>';
+   (r.by?'<div class="muted">Last edited: '+esc(dispName(r.by,r.byName))+'</div>':'')+'</div>';
   if(!(window.noVoice&&window.noVoice()))h+='<div class="card"><b>Voice notes</b><div id="vbox"></div><div id="vctl"></div></div>';
   h+='<div class="card"><b>Images today (labs, x-rays...)</b><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'d\');Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="phTarget(\'d\');Android.gallery()">Gallery</button></div><div id="ph_day"></div></div>';
   h+='<div class="card"><b>Clinical Pharmacy</b><label>Pharmacist recommendation</label><textarea id="dy_ph" placeholder="Pharmacist recommendation" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.pharm)+'</textarea><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'p\');Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="phTarget(\'p\');Android.gallery()">Gallery</button></div><div id="ph_pharm"></div></div>';
@@ -1853,7 +1901,7 @@ function chkRender(){
   all.forEach(function(t){
     h+='<div style="display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:6px;border-radius:10px;background:'+(t.done?'#d5f0d9':'#f4f7f7')+'">'+
      '<button onclick="taskTick(\''+t.id+'\','+(t.done?'false':'true')+')" aria-label="'+(t.done?'Done':'Open')+'" style="flex:none;width:40px;height:40px;border-radius:10px;border:2px solid '+(t.done?'#1d6b2c':'#8aa')+';background:'+(t.done?'#1d6b2c':'#fff')+';color:#fff;font-size:26px;line-height:1;padding:0">'+(t.done?'✓':'')+'</button>'+
-     '<div style="flex:1;font-size:18px;'+(t.done?'text-decoration:line-through;color:#4a6;':'')+'">'+esc(t.text)+(t.done?'<div class="muted" style="text-decoration:none;font-size:12px">Done '+hhmm(t.doneAt)+' - '+fdate(dstr(new Date(t.doneAt)))+(t.doneBy?' - '+esc(t.doneByName||whoShort(t.doneBy)):'')+'</div>':'')+'</div>'+
+     '<div style="flex:1;font-size:18px;'+(t.done?'text-decoration:line-through;color:#4a6;':'')+'">'+esc(t.text)+(t.done?'<div class="muted" style="text-decoration:none;font-size:12px">Done '+hhmm(t.doneAt)+' - '+fdate(dstr(new Date(t.doneAt)))+(t.doneBy?' - '+esc(dispName(t.doneBy,t.doneByName)):'')+'</div>':'')+'</div>'+
      '<button class="b s" style="flex:none;padding:6px 10px" onclick="taskDel(\''+t.id+'\')">'+DELI+'</button></div>';
   });
   if(!all.length)h+='<div class="muted">No items</div>';
@@ -1922,7 +1970,7 @@ function vRender(){
   if(window.noVoice&&window.noVoice()){b.innerHTML='';return}
   var l=db.voices.filter(function(v){return v.pid===dayCur.pid&&v.date===dayCur.d}).sort(function(a,c){return a.t-c.t}),h='';
   l.forEach(function(v){
-    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(v.byName||whoShort(v.by)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
+    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(dispName(v.by,v.byName)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
   });
   if(!l.length)h='<div class="muted" style="margin:6px 0">No recordings</div>';
   if(l.length>1&&l.every(canVoice))h+='<button class="b s" style="margin:6px 0" onclick="vDelDay()">Delete all recordings from today ('+l.length+')</button>';
