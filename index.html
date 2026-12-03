@@ -369,11 +369,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   function parkOp(o, why) {
-    var p = lsGet(K_PARK, []) || [];
-    p.push({ e: o.e || 'money', id: o.id || '', t: o.t, why: why || '', at: Date.now() });
+    var ent = o.e || 'money', oid = o.id || '';
+    var p = (lsGet(K_PARK, []) || []).filter(function (x) { return !(x.t === o.t && x.e === ent && x.id === oid); });
+    p.push({ e: ent, id: oid, t: o.t, why: why || '', at: Date.now() });
     if (p.length > 200) p = p.slice(p.length - 200);
     lsSet(K_PARK, p);
-    warn('parked', (o.e || 'money') + ' ' + (o.id || '') + ' ' + (why || ''));
+    /* keep the local snapshot in step, otherwise the same row is queued again on the next save */
+    if (o.t === 'up') {
+      try {
+        var snap = lsGet(K_SNAP, {}) || {};
+        snap[ent] = snap[ent] || {};
+        snap[ent][oid] = JSON.stringify(clean(ent, o.data));
+        lsSet(K_SNAP, snap);
+      } catch (e) {}
+    }
+    warn('parked', ent + ' ' + oid + ' ' + (why || ''));
   }
   function parkedAll() { return lsGet(K_PARK, []) || []; }
   function closeParked() { var d = el('parkBox'); if (d) d.remove(); }
