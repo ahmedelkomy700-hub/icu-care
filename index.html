@@ -92,9 +92,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function myName() { var m = (member && member.display_name) || ''; if (m) return m; var e = (session && session.user && session.user.email) || ''; return e ? e.split('@')[0] : ''; }
   window.myName = myName;
   function isAdmin() { return !!(member && member.is_admin); }
+  function noVoice() { return !!(member && member.access_level === 'no_voice'); }
   function canDelPhoto(id) { var p = photos[id]; if (!p) return true; if (!myId()) return true; return isAdmin() || (p.owner_id || p.updated_by) === myId(); }
   function canDelVoice(v) { if (!v) return false; if (isAdmin()) return true; if (v.owner) return v.owner === myId(); return !!v.by && v.by === ((session && session.user && session.user.email) || ''); }
-  window.myId = myId; window.isAdmin = isAdmin; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '' } : null; };
+  window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '' } : null; };
   var flushing = false, refreshLater = false;
 
   function el(i) { return document.getElementById(i); }
@@ -598,7 +599,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     member = cached || { clinic_id: null, role: 'doctor', can_see_money: true };
     var total = 0, online = true;
     try {
-      var mr = await sb.from('clinic_members').select('clinic_id,role,can_see_money,is_admin,display_name').limit(1);
+      var mr = await sb.from('clinic_members').select('clinic_id,role,can_see_money,is_admin,display_name,access_level').limit(1);
       if (mr.error) throw mr.error;
       if (mr.data && mr.data[0]) { member = mr.data[0]; lsSet(K_MEM, member); }
       total = await pull();
@@ -1207,7 +1208,7 @@ function patientExtras(id){
    '<button class="b big s" style="margin-top:8px" onclick="doseW=\'\';go(function(){doses(\''+id+'\')})">💊 حاسبة الجرعات</button>'+
    (b>0?'<div class="card" style="color:#c0392b"><b>مستحق على الطفل: '+money(b)+' جنيه</b></div>':'');
 }
-function remCard(){
+function dayRemCard(){
   var c=(Android.reminderCfg?Android.reminderCfg():'0,8,0').split(',');
   return '<div class="card"><b>Daily appointment reminder</b><p class="muted">A daily notification of the day appointments. On the lock screen only the count shows, without names. If it does not appear, open the phone settings and turn on notifications for the app.</p><label style="font-size:16px;color:#1b2b2c"><input type="checkbox" id="rm_on" '+(c[0]==='1'?'checked':'')+' onchange="saveRem()" style="width:auto;margin:0 0 0 8px">Turn on the reminder</label><label>Time</label><input type="time" id="rm_t" value="'+pad(+c[1])+':'+pad(+c[2])+'" onchange="saveRem()"></div>';
 }
@@ -1330,7 +1331,6 @@ function patientExtras(id){
   }
   h+='<button class="b big" style="margin-top:10px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
   h+=cuCard(id);
-  h+=remCard(id);
   return h;
 }
 function vaccLateCount(){var n=0;db.patients.forEach(function(p){var d=dobOf(p);if(!d||monthsBetween(d,today())>72)return;var s=vaccStatus(p);if(s&&s.over.length)n++});return n?' ('+n+')':''}
@@ -1422,7 +1422,7 @@ function patient(id){
   setT(p.name,true);
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
-  var h=patientTop(id);
+  var h=remCard(id)+patientTop(id);
   h+=patientHist(id);
   h+=patientExtras(id);
   R(h);patientInit(id);
@@ -1541,7 +1541,7 @@ function delAppt(id){if(!confirm('حذف الموعد؟'))return;db.appts=db.app
 /* BACKUP */
 function backup(){
   setT('Backup',true);
-  R(remCard()+'<div class="card"><b>Security</b><div style="margin:8px 0"><button class="b big s" onclick="lockNow()">Lock the app now</button>'+
+  R(dayRemCard()+'<div class="card"><b>Security</b><div style="margin:8px 0"><button class="b big s" onclick="lockNow()">Lock the app now</button>'+
    (Android.bioAvailable()?(Android.bioOn()
      ? '<div class="muted">Biometrics are on for this device.</div><button class="b big s" onclick="Android.bioOff()">Turn off biometrics (PIN stays active)</button>'
      : '<button class="b big s" onclick="Android.bioEnroll()">Enable biometric unlock</button>')
@@ -1574,7 +1574,7 @@ function hhmm(t){var d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes()
 function fsecs(n){n=Math.round(+n||0);return Math.floor(n/60)+':'+p2(n%60)}
 function dayHas(pid,d){
   var r=DR(pid,d);if(r&&(r.labs||r.gas||r.upd||(r.gasRows&&r.gasRows.length)))return true;
-  if(db.voices.some(function(v){return v.pid===pid&&v.date===d}))return true;
+  if(!(window.noVoice&&window.noVoice())&&db.voices.some(function(v){return v.pid===pid&&v.date===d}))return true;
   return Android.photosFor('d:'+pid+':'+d).length>0;
 }
 var gasCur=[];
@@ -1634,7 +1634,7 @@ function daySecHtml(){
    '<label>Blood gases</label><div id="gasbox">'+gasHtml()+'</div>'+
    '<label>Updates</label><textarea id="dy_u" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.upd)+'</textarea>'+
    (r.by?'<div class="muted">Last edited: '+esc(r.byName||whoShort(r.by))+'</div>':'')+'</div>';
-  h+='<div class="card"><b>Voice notes</b><div id="vbox"></div><div id="vctl"></div></div>';
+  if(!(window.noVoice&&window.noVoice()))h+='<div class="card"><b>Voice notes</b><div id="vbox"></div><div id="vctl"></div></div>';
   h+='<div class="card"><b>Images today (labs, x-rays...)</b><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'d\');Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="phTarget(\'d\');Android.gallery()">Gallery</button></div><div id="ph_day"></div></div>';
   return h;
 }
@@ -1718,6 +1718,7 @@ function patientHist(id){return ''}
 /* ---- voice ---- */
 function vRender(){
   var b=$('vbox');if(!b||!dayCur)return;
+  if(window.noVoice&&window.noVoice()){b.innerHTML='';return}
   var l=db.voices.filter(function(v){return v.pid===dayCur.pid&&v.date===dayCur.d}).sort(function(a,c){return a.t-c.t}),h='';
   l.forEach(function(v){
     h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(v.byName||whoShort(v.by)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
