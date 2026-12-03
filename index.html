@@ -1496,7 +1496,6 @@ function patientExtras(id){
   }
   h+='<button class="b big" style="margin-top:10px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
   h+=cuCard(id);
-  h+=labCard(id);
   return h;
 }
 function vaccLateCount(){var n=0;db.patients.forEach(function(p){var d=dobOf(p);if(!d||monthsBetween(d,today())>72)return;var s=vaccStatus(p);if(s&&s.over.length)n++});return n?' ('+n+')':''}
@@ -1614,10 +1613,10 @@ function patient(id){
 /* ---- lab sheet (running results + photos) ---- */
 function labOf(p){if(!p)return[];if(!p.labSheet)p.labSheet=[];return p.labSheet}
 function labKey(pid,eid){return 'l:'+pid+':'+eid}
+function labDay(){return (dayCur&&dayCur.d)?dayCur.d:today()}
 function labRows(p){
-  return labOf(p).slice().sort(function(a,b){
-    var x=(a.date||''),y=(b.date||'');
-    if(x!==y)return x<y?1:-1;
+  var dd=labDay();
+  return labOf(p).filter(function(r){return (r.date||'')===dd}).sort(function(a,b){
     return (b.at||0)-(a.at||0);
   });
 }
@@ -1646,19 +1645,19 @@ function labSheetHtml(pid){
 function labFormHtml(pid){return ''}
 function labCard(id){
   var p=P(id);if(!p)return'';
-  var n=labOf(p).length;
+  var n=labRows(p).length;
   return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+(n?n+(n===1?' photo':' photos'):'Empty')+'</span></div>'+
     '<div id="lablist">'+labSheetHtml(id)+'</div>'+
     '<button class="b big" style="margin-top:10px;width:100%" onclick="labAddPhoto(\''+sq(id)+'\')">Add lab photo</button></div>';
 }
 function labRender(pid){
   var a=$('lablist');if(a)a.innerHTML=labSheetHtml(pid);
-  var c=$('labn');if(c){var p=P(pid),n=p?labOf(p).length:0;c.textContent=n?(n+(n===1?' photo':' photos')):'Empty'}
+  var c=$('labn');if(c){var p=P(pid),n=p?labRows(p).length:0;c.textContent=n?(n+(n===1?' photo':' photos')):'Empty'}
 }
 function labAdd(pid){}
 function labAddPhoto(pid){
   var p=P(pid);if(!p)return;
-  var e={id:'lb'+uid(),date:today(),at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')};
+  var e={id:'lb'+uid(),date:labDay(),at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')};
   labOf(p).push(e);save();labRender(pid);
   labShot(pid,e.id,0);
 }
@@ -1937,6 +1936,7 @@ function hhmm(t){var d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes()
 function fsecs(n){n=Math.round(+n||0);return Math.floor(n/60)+':'+p2(n%60)}
 function dayHas(pid,d){
   var r=DR(pid,d);if(r&&(r.labs||r.gas||r.upd||r.pharm||(r.gasRows&&r.gasRows.length)))return true;
+  var p0=P(pid);if(p0&&labOf(p0).some(function(r){return (r.date||'')===d}))return true;
   if(!(window.noVoice&&window.noVoice())&&db.voices.some(function(v){return v.pid===pid&&v.date===d}))return true;
   return Android.photosFor('d:'+pid+':'+d).length>0||Android.photosFor('p:'+pid+':'+d).length>0;
 }
@@ -2000,6 +2000,7 @@ function daySecHtml(){
   if(!(window.noVoice&&window.noVoice()))h+='<div class="card"><b>Voice notes</b><div id="vbox"></div><div id="vctl"></div></div>';
   h+='<div class="card"><b>Images today (labs, x-rays...)</b><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'d\');Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="phTarget(\'d\');Android.gallery()">Gallery</button></div><div id="ph_day"></div></div>';
   h+='<div class="card"><b>Clinical Pharmacy</b><label>Pharmacist recommendation</label><textarea id="dy_ph" placeholder="Pharmacist recommendation" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.pharm)+'</textarea><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'p\');Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="phTarget(\'p\');Android.gallery()">Gallery</button></div><div id="ph_pharm"></div></div>';
+  h+=labCard(pid);
   return h;
 }
 function phTarget(k){if(!dayCur)return;window.curPhPatientId=dayCur.pid;window.curPhVisitId=(k==='h'?'h:'+dayCur.pid:(k==='p'?'p:':'d:')+dayCur.pid+':'+dayCur.d)}
@@ -2007,18 +2008,21 @@ function daySel(pid,d){
   dayFlush();
   dayD=d||today();dayCur={pid:pid,d:dayD};
   var e=$('daysec');if(!e)return;
-  e.innerHTML=daySecHtml();phBox();vRender();
+  e.innerHTML=daySecHtml();phBox();vRender();chkRender();
 }
 /* ---- check list / to-do (on the patient screen) ---- */
 var ckKind='todo';
 function openTasks(pid,k){return db.tasks.filter(function(t){return t.pid===pid&&t.kind===k&&!t.done}).length}
+function tDate(t){if(!t)return '';if(t.date)return t.date;if(t.c)return dstr(new Date(t.c));return ''}
+function tShown(t,d){var td=tDate(t);return !!td&&(td===d||(!t.done&&td<d))}
 var DELI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 function chkRender(){
   var e=$('chk');if(!e||!dayCur)return;
   var pid=dayCur.pid,q=sq(pid),kind=ckKind;
-  var all=db.tasks.filter(function(t){return t.pid===pid&&t.kind===kind}).sort(function(a,b){return a.c-b.c});
+  var tday=(dayCur&&dayCur.d)?dayCur.d:today();
+  var all=db.tasks.filter(function(t){return t.pid===pid&&t.kind===kind&&tShown(t,tday)}).sort(function(a,b){return a.c-b.c});
   var nd=all.filter(function(t){return t.done}).length;
-  var h='<div class="card"><div class="row" style="gap:6px;margin-bottom:8px"><b>Tasks ('+openTasks(pid,'todo')+')</b></div>';
+  var h='<div class="card"><div class="row" style="gap:6px;margin-bottom:8px"><b>Tasks ('+all.filter(function(t){return !t.done}).length+')</b> <span class="muted" style="font-size:13px">'+esc(fdate(tday))+'</span></div>';
   h+='<div class="row" style="gap:6px;margin-bottom:8px"><input id="tk_n" placeholder="'+(kind==='todo'?'New task':'New item')+'" onkeydown="if(event.key===\'Enter\')taskAdd()" style="margin:0;flex:1"><button class="b" style="flex:none" onclick="taskAdd()">+ Add</button></div>';
   all.forEach(function(t){
     h+='<div style="display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:6px;border-radius:10px;background:'+(t.done?'#d5f0d9':'#f4f7f7')+'">'+
@@ -2032,7 +2036,7 @@ function chkRender(){
 }
 function taskAdd(){
   var n=$('tk_n').value.trim();if(!n||!dayCur)return;
-  db.tasks.push({id:uid(),pid:dayCur.pid,kind:ckKind,text:n,done:false,c:Date.now(),by:Android.me(),byName:myName()});
+  db.tasks.push({id:uid(),pid:dayCur.pid,kind:ckKind,text:n,done:false,c:Date.now(),date:(dayCur&&dayCur.d)?dayCur.d:today(),by:Android.me(),byName:myName()});
   save();chkRender();setTimeout(function(){var e=$('tk_n');if(e)e.focus()},50);
 }
 function taskTick(id,on){
