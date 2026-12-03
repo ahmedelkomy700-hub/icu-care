@@ -1412,7 +1412,7 @@ function delPatient(id){
   db.patients=db.patients.filter(function(p){return p.id!==id});
   db.visits.filter(function(v){return v.pid===id}).forEach(function(v){(v.photos||[]).forEach(function(i){Android.del(i)})});db.visits=db.visits.filter(function(v){return v.pid!==id});
   db.appts=db.appts.filter(function(v){return v.pid!==id});
-  Android.photosWithPrefix('h:'+id).concat(Android.photosWithPrefix('d:'+id+':')).forEach(function(i){Android.del(i)});
+  Android.photosWithPrefix('h:'+id).concat(Android.photosWithPrefix('d:'+id+':')).concat(Android.photosWithPrefix('p:'+id+':')).forEach(function(i){Android.del(i)});
   db.voices.filter(function(v){return v.pid===id}).forEach(function(v){Android.delFile(v.path)});
   db.voices=db.voices.filter(function(v){return v.pid!==id});db.dayrecs=db.dayrecs.filter(function(v){return v.pid!==id});db.tasks=db.tasks.filter(function(v){return v.pid!==id});
   save();stack=[home];go(patients);
@@ -1441,7 +1441,8 @@ function thumbs(ids,del){return ids.map(function(id){return '<div style="positio
 function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">No images</div>';
   var none='<div class="muted">No images</div>',a=$('ph_day'),b=$('ph_h');
   if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
-  if(b&&dayCur)b.innerHTML=thumbs(Android.photosFor('h:'+dayCur.pid),true)||none}
+  if(b&&dayCur)b.innerHTML=thumbs(Android.photosFor('h:'+dayCur.pid),true)||none;
+  var c=$('ph_pharm');if(c&&dayCur)c.innerHTML=thumbs(Android.photosFor('p:'+dayCur.pid+':'+dayCur.d),true)||none}
 window.onPhoto=function(id){if($('f_hist')){Android.photosFor('h:'+histPid).forEach(function(i){if(i!==id)Android.del(i)});histBox();return}curPh.push(id);phBox()};
 window.photoErr=function(m){if(m)alert(m)};
 function rmPhoto(id){if(!confirm('Delete this image?'))return;curPh=curPh.filter(function(x){return x!==id});Android.del(id);phBox()}
@@ -1573,9 +1574,9 @@ function whoShort(e){return e?String(e).split('@')[0]:''}
 function hhmm(t){var d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())}
 function fsecs(n){n=Math.round(+n||0);return Math.floor(n/60)+':'+p2(n%60)}
 function dayHas(pid,d){
-  var r=DR(pid,d);if(r&&(r.labs||r.gas||r.upd||(r.gasRows&&r.gasRows.length)))return true;
+  var r=DR(pid,d);if(r&&(r.labs||r.gas||r.upd||r.pharm||(r.gasRows&&r.gasRows.length)))return true;
   if(!(window.noVoice&&window.noVoice())&&db.voices.some(function(v){return v.pid===pid&&v.date===d}))return true;
-  return Android.photosFor('d:'+pid+':'+d).length>0;
+  return Android.photosFor('d:'+pid+':'+d).length>0||Android.photosFor('p:'+pid+':'+d).length>0;
 }
 var gasCur=[];
 function gasEdit(i,k,v){if(gasCur[i]){gasCur[i][k]=v;dayEdit()}}
@@ -1610,11 +1611,11 @@ function gasRender(){var e=$('gasbox');if(e)e.innerHTML=gasHtml()}
 function dayFlush(){
   if(!dayCur||!$('dy_l')||!dayDirty)return;
   dayDirty=false;
-  var pid=dayCur.pid,d=dayCur.d,o={labs:$('dy_l').value,upd:$('dy_u').value,gasRows:JSON.parse(JSON.stringify(gasCur))};
+  var pid=dayCur.pid,d=dayCur.d,o={labs:$('dy_l').value,upd:$('dy_u').value,pharm:($('dy_ph')?$('dy_ph').value:''),gasRows:JSON.parse(JSON.stringify(gasCur))};
   var r=DR(pid,d);
-  if(!r){if(!o.labs&&!o.upd&&!o.gasRows.length)return;r={id:dkey(pid,d),pid:pid,date:d};db.dayrecs.push(r)}
-  else if((r.labs||'')===o.labs&&(r.upd||'')===o.upd&&JSON.stringify(r.gasRows||[])===JSON.stringify(o.gasRows))return;
-  r.labs=o.labs;r.upd=o.upd;r.gasRows=o.gasRows;r.by=Android.me();r.byName=myName();r.at=Date.now();
+  if(!r){if(!o.labs&&!o.upd&&!o.pharm&&!o.gasRows.length)return;r={id:dkey(pid,d),pid:pid,date:d};db.dayrecs.push(r)}
+  else if((r.labs||'')===o.labs&&(r.upd||'')===o.upd&&(r.pharm||'')===o.pharm&&JSON.stringify(r.gasRows||[])===JSON.stringify(o.gasRows))return;
+  r.labs=o.labs;r.upd=o.upd;r.pharm=o.pharm;r.gasRows=o.gasRows;r.by=Android.me();r.byName=myName();r.at=Date.now();
   save();var s=$('dy_s');if(s)s.textContent='Saved ✓';
 }
 function dayEdit(){dayDirty=true;var s=$('dy_s');if(s)s.textContent='...';clearTimeout(dayT);dayT=setTimeout(dayFlush,1000)}
@@ -1636,9 +1637,10 @@ function daySecHtml(){
    (r.by?'<div class="muted">Last edited: '+esc(r.byName||whoShort(r.by))+'</div>':'')+'</div>';
   if(!(window.noVoice&&window.noVoice()))h+='<div class="card"><b>Voice notes</b><div id="vbox"></div><div id="vctl"></div></div>';
   h+='<div class="card"><b>Images today (labs, x-rays...)</b><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'d\');Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="phTarget(\'d\');Android.gallery()">Gallery</button></div><div id="ph_day"></div></div>';
+  h+='<div class="card"><b>Clinical Pharmacy</b><label>Pharmacist recommendation</label><textarea id="dy_ph" placeholder="Pharmacist recommendation" oninput="dayEdit()" onblur="dayFlush()">'+esc(r.pharm)+'</textarea><div class="row" style="gap:8px;margin:8px 0"><button class="b" style="flex:1" onclick="phTarget(\'p\');Android.camera()">Camera</button><button class="b s" style="flex:1" onclick="phTarget(\'p\');Android.gallery()">Gallery</button></div><div id="ph_pharm"></div></div>';
   return h;
 }
-function phTarget(k){if(!dayCur)return;window.curPhPatientId=dayCur.pid;window.curPhVisitId=(k==='h'?'h:'+dayCur.pid:'d:'+dayCur.pid+':'+dayCur.d)}
+function phTarget(k){if(!dayCur)return;window.curPhPatientId=dayCur.pid;window.curPhVisitId=(k==='h'?'h:'+dayCur.pid:(k==='p'?'p:':'d:')+dayCur.pid+':'+dayCur.d)}
 function daySel(pid,d){
   dayFlush();
   dayD=d||today();dayCur={pid:pid,d:dayD};
