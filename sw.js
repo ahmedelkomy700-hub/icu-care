@@ -1,4 +1,4 @@
-const CACHE = 'icu-v20';
+const CACHE = 'icu-v21';
 const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'icu-pwa-192.png', 'icu-pwa-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
@@ -33,4 +33,12 @@ self.addEventListener('fetch', (e) => {
       return res;
     }))
   );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) { if ('focus' in c) return c.focus(); }
+    if (self.clients.openWindow) return self.clients.openWindow('./index.html');
+  }));
 });
