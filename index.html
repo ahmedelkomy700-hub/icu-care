@@ -7,8 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="apple-mobile-web-app-title" content="Pediatric ICU">
-<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAByUlEQVR42u3cyRHCMBBFQaPSHWKlyIIlVkIgAS4uQBp9uhNwSXp4OTCH4/W+wTvNFiAOxIE4EAfiQByIA3EgDsQB4kAciANxIA7EgTgQB+JAHCAOxIE4EAfiQByIA3EgDsQBPW9Jz8t51qVPt4c7hzIqXl0c1c8mqY+mDH2Ex1HtPDL68LWCOBAH4kAciANxIA7EgTgQB4gDcSAOxIE4EAfiQByIA3GAOBAH4kAciANxIA7EQZyhk33CZpvMWuyw+UFNGbKbHIcyVtzPpgx9TItDGevura8VxIE4EAfiQByIA3EgDsSBOEAciANxIA7EgTgQB+JAHIgDxIE4EAfiQByIA3EgDsSBOEAciANxIA7EgTgQB+JAHIjjY8OmuP+hX+9tC1iDMtZ+rOhjxf1sYetRxhf1jFUVHL8f8GPwtYI4EAfiQByIA3EgDsSBOBAHiANxIA7EgTgQB+JAHIgDcYA4EAfiQByIA3EgDsSBOGqq9pf2jHkTOXeOOucRM4kk6rFS4VSSZtSkvXPMPZuw6UV9i2O+lDsH4kAciANxIA7EgThAHIgDcSAOxIE4EAfiQByIA8SBOBAH4kAciANxIA7EgTgQB4iDvV6zzj/BygebegAAAABJRU5ErkJggg==">
+<meta name="apple-mobile-web-app-title" content="ICU">
+<meta name="application-name" content="ICU">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1223,7 +1224,7 @@ function saveRem(){
 /* HOME */
 function home(){
   setT('Pediatric ICU',false);
-  R(bioBanner()+remBanner()+'<input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a></div>');
+  R(installCard()+bioBanner()+remBanner()+'<input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a></div>');
   plist();
 }
 var chartDirty=false,chartT=null;
@@ -1545,7 +1546,7 @@ function delAppt(id){if(!confirm('حذف الموعد؟'))return;db.appts=db.app
 /* BACKUP */
 function backup(){
   setT('Backup',true);
-  R(dayRemCard()+'<div class="card"><b>Storage</b>'+storLine()+'</div>'+
+  R(dayRemCard()+'<div class="card"><b>Install on a phone</b><div class="muted" style="margin:6px 0">Android with Chrome: open this link in Chrome, tap the three dots and choose <b>Add to Home screen</b>, or tap <b>Install app</b> if it appears.</div><div class="muted" style="margin:6px 0">iPhone with Safari: open the link in Safari, tap Share, then <b>Add to Home Screen</b>.</div><div class="muted">After that open it once from the home screen so it runs full screen.</div></div>'+'<div class="card"><b>Storage</b>'+storLine()+'</div>'+
    '<div class="card"><p>Data is saved online and syncs between devices by itself. Take a backup once a week as extra insurance and send it to yourself (WhatsApp or Gmail).</p>'+
    '<button class="b big" onclick="Android.share(JSON.stringify(db))">Share a backup</button>'+
    '<button class="b big s" onclick="Android.copy(JSON.stringify(db));alert(\'Copied\')">Copy to clipboard</button></div>'+
@@ -1826,6 +1827,30 @@ function storLine(){
     var used=vb+Android.photoBytes(),cap=1024*1024*1024,mb=function(n){return Math.round(n/1048576*10)/10};
     var left=Math.max(0,cap-used),pc=Math.round(used/cap*100);
     return '<div class="muted" style="margin:10px 0 4px">Storage (approx): '+mb(used)+' MB used of 1024 - '+mb(left)+' MB left ('+pc+'% used). A 10-minute recording is about 2 MB.'+(pc>=80?' <b style="color:#c0392b">Storage is almost full, delete old recordings.</b>':'')+'</div>';
+  }catch(e){return ''}
+}
+var __instEvt=null;
+window.addEventListener('beforeinstallprompt',function(e){try{e.preventDefault()}catch(x){}__instEvt=e;try{if(window.stack&&stack.length&&stack[stack.length-1]===home)home()}catch(x){}});
+window.addEventListener('appinstalled',function(){__instEvt=null;try{localStorage.setItem('icu_install_done','1')}catch(x){}try{if(window.stack&&stack.length&&stack[stack.length-1]===home)home()}catch(x){}});
+function isStandalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){return false}}
+function isIOSPhone(){return /iphone|ipad|ipod/i.test(navigator.userAgent||'')}
+function installSkip(){try{localStorage.setItem('icu_install_skip',String(Date.now()))}catch(e){}home()}
+function doInstall(){if(!__instEvt)return;var ev=__instEvt;__instEvt=null;try{ev.prompt()}catch(e){}try{ev.userChoice.then(function(r){if(r&&r.outcome==='accepted'){try{localStorage.setItem('icu_install_done','1')}catch(e){}}home()})}catch(e){home()}}
+function installCard(){
+  try{
+    if(isStandalone())return '';
+    if(localStorage.getItem('icu_install_done'))return '';
+    var sk=+(localStorage.getItem('icu_install_skip')||0);
+    if(sk&&Date.now()-sk<14*86400000)return '';
+    var h='<div class="card" id="instcard" style="background:#fff4d6">';
+    if(__instEvt){
+      h+='<b>Install the app on this phone</b><div class="muted" style="margin:6px 0">Adds an icon to the home screen and opens full screen, like any app.</div><button class="b big" onclick="doInstall()">Install app</button><button class="b big s" onclick="installSkip()">Not now</button>';
+    } else if(isIOSPhone()){
+      h+='<b>Install the app on this iPhone</b><div class="muted" style="margin:6px 0">Tap the Share button in Safari (the square with the arrow), then choose <b>Add to Home Screen</b>.</div><button class="b big s" onclick="installSkip()">Not now</button>';
+    } else {
+      h+='<b>Install the app on this phone</b><div class="muted" style="margin:6px 0">Open the browser menu and choose <b>Add to Home screen</b> or <b>Install app</b>.</div><button class="b big s" onclick="installSkip()">Not now</button>';
+    }
+    return h+'</div>';
   }catch(e){return ''}
 }
 function bioBanner(){

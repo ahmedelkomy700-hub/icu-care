@@ -1,6 +1,6 @@
 {
   "name": "Pediatric ICU",
-  "short_name": "Pediatric ICU",
+  "short_name": "ICU",
   "description": "Pediatric intensive care patient files",
   "lang": "en",
   "dir": "ltr",
@@ -30,5 +30,10 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false
 }
