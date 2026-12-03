@@ -1069,6 +1069,138 @@ function cultures(pid){
   R('<div class="card" id="cubox">'+cuHtml(pid)+'</div>');
   cuFill(pid);
 }
+/* REMINDERS: visible to all, notification only to the creator's device */
+var REM_K='icu_rem_notified';
+function remOf(p){if(!p)return[];if(!p.reminders)p.reminders=[];return p.reminders}
+function nowLocal(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())}
+function remMe(){try{return window.myId?window.myId():''}catch(e){return''}}
+function remDue(r){return !!r&&!r.done&&!!r.due&&r.due<=nowLocal()}
+function remFmt(d){return d?fdate(d.slice(0,10))+' '+d.slice(11,16):''}
+function remNotified(){try{return JSON.parse(localStorage.getItem(REM_K)||'{}')}catch(e){return{}}}
+function remMark(id){var m=remNotified();m[id]=Date.now();try{localStorage.setItem(REM_K,JSON.stringify(m))}catch(e){}}
+function remPerm(){return ('Notification' in window)?Notification.permission:'unsupported'}
+function remAsk(pid){
+  if(!('Notification' in window)){alert('This browser does not support notifications. Reminders will still show as due inside the app.');return}
+  Notification.requestPermission().then(function(){if(pid)remRender(pid);else remBannerRefresh()})
+}
+function remNotify(title,body,tag){
+  try{
+    if(remPerm()!=='granted')return false;
+    var o={body:body,tag:tag,renotify:true,requireInteraction:true,vibrate:[200,100,200],icon:'icu-pwa-192.png'};
+    if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){
+      navigator.serviceWorker.getRegistration().then(function(reg){if(reg)reg.showNotification(title,o);else new Notification(title,o)}).catch(function(){try{new Notification(title,o)}catch(e){}});
+    }else new Notification(title,o);
+    return true;
+  }catch(e){return false}
+}
+function remMyDue(){
+  var me=remMe(),out=[];if(!me)return out;
+  db.patients.forEach(function(p){remOf(p).forEach(function(r){if(r.owner===me&&remDue(r))out.push({p:p,r:r})})});
+  out.sort(function(a,b){return a.r.due<b.r.due?-1:1});return out;
+}
+function remBannerInner(){
+  var l=remMyDue(),h='';
+  l.forEach(function(x){
+    h+='<div class="card" style="background:#fde8e8;border:1px solid #e2a0a0"><div class="row"><b style="color:#b42318">Reminder due</b><span class="muted">'+esc(remFmt(x.r.due))+'</span></div><div style="margin:4px 0"><b>'+esc(x.r.subject)+'</b> - '+esc(x.p.name)+'</div><div class="row" style="gap:8px"><button class="b" style="flex:1" onclick="go(function(){patient(\''+sq(x.p.id)+'\')})">Open patient</button><button class="b s" style="flex:1" onclick="remDone(\''+sq(x.p.id)+'\',\''+sq(x.r.id)+'\',1)">Done</button></div>'+(remAlarmT?'<button class="b d" style="width:100%;margin-top:8px" onclick="remAckAll()">Stop alarm</button>':'')+'</div>';
+  });
+  return h;
+}
+function remBanner(){return '<div id="rembn">'+remBannerInner()+'</div>'}
+function remBannerRefresh(){var e=$('rembn');if(e&&!locked)e.innerHTML=remBannerInner()}
+function remCheck(){
+  try{
+    var me=remMe();if(!me||typeof db==='undefined'||!db.patients)return;
+    var n=remNotified(),fired=false;
+    remMyDue().forEach(function(x){
+      if(n[x.r.id])return;
+      remMark(x.r.id);fired=true;
+      remNotify('ICU reminder',x.r.subject+' - '+x.p.name,'rem-'+x.r.id);
+    });
+    remAlarmSync();
+    if(fired||true){remBannerRefresh();var b=$('rembox');if(b&&b.getAttribute('data-pid'))remRender(b.getAttribute('data-pid'))}
+  }catch(e){}
+}
+var remAC=null,remAlarmT=null,REM_ACK='icu_rem_ack';
+function remAcked(){try{return JSON.parse(localStorage.getItem(REM_ACK)||'{}')}catch(e){return{}}}
+function remAckAll(){
+  var a=remAcked();remMyDue().forEach(function(x){a[x.r.id]=1});
+  try{localStorage.setItem(REM_ACK,JSON.stringify(a))}catch(e){}
+  remAlarmStop();remBannerRefresh();
+}
+function remAudioUnlock(){
+  try{
+    var C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    if(!remAC)remAC=new C();
+    if(remAC.state==='suspended')remAC.resume();
+  }catch(e){}
+}
+['pointerdown','keydown','touchstart'].forEach(function(ev){document.addEventListener(ev,remAudioUnlock,{passive:true})});
+function remBeep(){
+  try{
+    if(!remAC||remAC.state!=='running')return false;
+    [0,0.28].forEach(function(dt,i){
+      var o=remAC.createOscillator(),g=remAC.createGain(),t=remAC.currentTime+dt;
+      o.type='square';o.frequency.value=i?660:990;
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.5,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+      o.connect(g);g.connect(remAC.destination);o.start(t);o.stop(t+0.25);
+    });
+    try{if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}
+    return true;
+  }catch(e){return false}
+}
+function remAlarmStart(){if(remAlarmT)return;remBeep();remAlarmT=setInterval(remBeep,1800)}
+function remAlarmStop(){if(remAlarmT){clearInterval(remAlarmT);remAlarmT=null}}
+function remAlarmSync(){
+  var a=remAcked(),un=remMyDue().filter(function(x){return !a[x.r.id]});
+  if(un.length)remAlarmStart();else remAlarmStop();
+}
+function remCanEdit(r){return canChartRow(r)}
+function remHtml(pid){
+  var p=P(pid),rows=remOf(p).slice().sort(function(a,b){if(!!a.done!==!!b.done)return a.done?1:-1;return a.due<b.due?-1:a.due>b.due?1:0});
+  var open=rows.filter(function(r){return !r.done}).length,q=sq(pid);
+  var h='<div class="row"><b>Reminders</b><span class="muted">'+(open?open+' open':'None')+'</span></div>';
+  rows.forEach(function(r){
+    var due=remDue(r),ed=remCanEdit(r),id=sq(r.id);
+    var tag=r.done?'<span class="tag done">Done</span>':due?'<span class="tag" style="background:#fde8e8;color:#b42318">Due</span>':'<span class="tag">Upcoming</span>';
+    h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px'+(r.done?';opacity:.6':'')+'"><div class="row"><b>'+esc(r.subject)+'</b>'+tag+'</div><div class="muted">'+esc(remFmt(r.due))+(r.byName?' - set by '+esc(r.byName):'')+'</div>'+
+      (ed?'<div class="row" style="gap:8px;margin-top:6px">'+(r.done?'':'<button class="b s" style="flex:1" onclick="remDone(\''+q+'\',\''+id+'\',1)">Done</button>')+'<button class="b d" style="padding:6px 10px" onclick="remDel(\''+q+'\',\''+id+'\')">'+DELI+'</button></div>':'')+'</div>';
+  });
+  var d=new Date(Date.now()+3600000);d.setMinutes(0,0,0);
+  var dv=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':00';
+  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="rm_s" placeholder="Reminder subject" style="margin:0 0 6px"><input id="rm_t" type="datetime-local" value="'+dv+'" style="margin:0 0 6px"><button class="b big" onclick="remAdd(\''+q+'\')">+ Add reminder</button></div>';
+  var pm=remPerm();
+  h+='<div class="muted" style="margin-top:8px;font-size:13px">Everyone sees the reminder. Only the doctor who set it gets the notification.</div>';
+  if(pm==='granted')h+='<div class="muted" style="font-size:13px">Notifications are on for this phone.</div>';
+  else if(pm==='denied')h+='<div class="muted" style="font-size:13px;color:#b42318">Notifications are blocked for this site on this phone. Allow them in the browser site settings. Reminders still show as Due here.</div>';
+  else h+='<button class="b s" style="margin-top:6px;width:100%" onclick="remAsk(\''+q+'\')">Turn on notifications on this phone</button>';
+  return h;
+}
+function remCard(id){return '<div class="card" id="rembox" data-pid="'+esc(id)+'">'+remHtml(id)+'</div>'}
+function remRender(pid){var e=$('rembox');if(e&&e.getAttribute('data-pid')===pid)e.innerHTML=remHtml(pid)}
+function remAdd(pid){
+  var p=P(pid);if(!p)return;
+  var s=($('rm_s').value||'').trim(),t=$('rm_t').value;
+  if(!s){alert('Enter the reminder subject');return}
+  if(!t){alert('Pick the date and time');return}
+  remOf(p).push({id:'m'+uid(),pid:pid,subject:s,due:t,done:false,owner:remMe(),by:Android.me(),byName:(window.myName?window.myName():''),at:Date.now()});
+  save();remRender(pid);setTimeout(remCheck,50);
+}
+function remDone(pid,id,v){
+  var p=P(pid);if(!p)return;
+  var r=remOf(p).find(function(x){return x.id===id});if(!r||!remCanEdit(r))return;
+  r.done=!!v;r.at=Date.now();save();remRender(pid);remAlarmSync();remBannerRefresh();
+}
+function remDel(pid,id){
+  var p=P(pid);if(!p)return;
+  var r=remOf(p).find(function(x){return x.id===id});if(!r)return;
+  if(!remCanEdit(r)){alert('Only the doctor who set this reminder, or the admin, can remove it');return}
+  if(!confirm('Remove this reminder?'))return;
+  p.reminders=remOf(p).filter(function(x){return x.id!==id});save();remRender(pid);remBannerRefresh();
+}
+setInterval(remCheck,20000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)remCheck()});
+window.addEventListener('focus',remCheck);
+setTimeout(remCheck,3000);
 function patientExtras(id){
   var b=balanceOf(id);
   return '<div class="grid"><button class="b s" onclick="go(function(){vaccPatient(\''+id+'\')})">💉 التطعيمات</button><button class="b s" onclick="go(function(){growth(\''+id+'\')})">📈 النمو</button></div>'+
@@ -1087,7 +1219,7 @@ function saveRem(){
 /* HOME */
 function home(){
   setT('Pediatric ICU',false);
-  R(bioBanner()+'<input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a></div>');
+  R(bioBanner()+remBanner()+'<input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a></div>');
   plist();
 }
 var chartDirty=false,chartT=null;
@@ -1198,6 +1330,7 @@ function patientExtras(id){
   }
   h+='<button class="b big" style="margin-top:10px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
   h+=cuCard(id);
+  h+=remCard(id);
   return h;
 }
 function vaccLateCount(){var n=0;db.patients.forEach(function(p){var d=dobOf(p);if(!d||monthsBetween(d,today())>72)return;var s=vaccStatus(p);if(s&&s.over.length)n++});return n?' ('+n+')':''}
