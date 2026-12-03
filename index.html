@@ -385,7 +385,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     warn('parked', ent + ' ' + oid + ' ' + (why || ''));
   }
-  function parkedAll() { return lsGet(K_PARK, []) || []; }
+  function parkedRaw() { return lsGet(K_PARK, []) || []; }
+  function parkedAll() {
+    /* one row per record, newest copy wins, so a double write can never show twice */
+    var raw = parkedRaw(), seen = {}, out = [];
+    for (var i = raw.length - 1; i >= 0; i--) {
+      var x = raw[i], kk = x.t + '|' + x.e + '|' + x.id;
+      if (seen[kk]) continue;
+      seen[kk] = 1; out.unshift(x);
+    }
+    return out;
+  }
   function entLabel(e) {
     return ({patients:'Patient record', visits:'Visit', appts:'Appointment', vsched:'Vaccination schedule',
       drugs:'Drug chart', dayrecs:'Day note', tasks:'Task', voices:'Voice note', money:'Payment'})[e] || e;
@@ -411,11 +421,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var box = document.createElement('div'); box.id = 'parkBox'; box.innerHTML = h; document.body.appendChild(box);
   }
   function parkRemove(i) {
-    var p = parkedAll();
-    if (i < 0) p = []; else p.splice(i, 1);
-    lsSet(K_PARK, p);
+    var list = parkedAll(), raw = parkedRaw();
+    if (i < 0) lsSet(K_PARK, []);
+    else {
+      var x = list[i];
+      lsSet(K_PARK, raw.filter(function (y) { return !(y.t === x.t && y.e === x.e && y.id === x.id); }));
+    }
     closeParked();
-    if (p.length) openParked();
+    if (parkedAll().length) openParked();
     setStatus('Synced');
   }
   window.openParked = openParked; window.closeParked = closeParked; window.parkRemove = parkRemove;
