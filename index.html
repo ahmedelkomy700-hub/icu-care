@@ -1335,6 +1335,7 @@ function patientExtras(id){
   }
   h+='<button class="b big" style="margin-top:10px" onclick="go(function(){drugChart(\''+sq(id)+'\')})">Open drug chart</button></div>';
   h+=cuCard(id);
+  h+=labCard(id);
   return h;
 }
 function vaccLateCount(){var n=0;db.patients.forEach(function(p){var d=dobOf(p);if(!d||monthsBetween(d,today())>72)return;var s=vaccStatus(p);if(s&&s.over.length)n++});return n?' ('+n+')':''}
@@ -1433,7 +1434,7 @@ function delPatient(id){
   db.patients=db.patients.filter(function(p){return p.id!==id});
   db.visits.filter(function(v){return v.pid===id}).forEach(function(v){(v.photos||[]).forEach(function(i){Android.del(i)})});db.visits=db.visits.filter(function(v){return v.pid!==id});
   db.appts=db.appts.filter(function(v){return v.pid!==id});
-  Android.photosWithPrefix('h:'+id).concat(Android.photosWithPrefix('d:'+id+':')).concat(Android.photosWithPrefix('p:'+id+':')).forEach(function(i){Android.del(i)});
+  Android.photosWithPrefix('h:'+id).concat(Android.photosWithPrefix('d:'+id+':')).concat(Android.photosWithPrefix('p:'+id+':')).concat(Android.photosWithPrefix('l:'+id+':')).forEach(function(i){Android.del(i)});
   db.voices.filter(function(v){return v.pid===id}).forEach(function(v){Android.delFile(v.path)});
   db.voices=db.voices.filter(function(v){return v.pid!==id});db.dayrecs=db.dayrecs.filter(function(v){return v.pid!==id});db.tasks=db.tasks.filter(function(v){return v.pid!==id});
   save();stack=[home];go(patients);
@@ -1444,11 +1445,94 @@ function patient(id){
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
   var h=remCard(id)+patientTop(id);
-  h+=freeCard(id);
   h+=patientHist(id);
   h+=patientExtras(id);
-  h+=noteLogCard(id);
   R(h);patientInit(id);
+}
+/* ---- lab sheet (running results + photos) ---- */
+function labOf(p){if(!p)return[];if(!p.labSheet)p.labSheet=[];return p.labSheet}
+function labKey(pid,eid){return 'l:'+pid+':'+eid}
+function labRows(p){
+  return labOf(p).slice().sort(function(a,b){
+    var x=(a.date||''),y=(b.date||'');
+    if(x!==y)return x<y?1:-1;
+    return (b.at||0)-(a.at||0);
+  });
+}
+function labWhen(r){
+  if(!r.at)return r.date?fdate(r.date):'';
+  var d=new Date(r.at);
+  return fdate(d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()))+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+}
+function labSheetHtml(pid){
+  var p=P(pid);if(!p)return'';
+  var rows=labRows(p),h='',lastD='';
+  if(!rows.length)h+='<div class="muted" style="margin-top:6px">لا يوجد تحاليل بعد</div>';
+  rows.forEach(function(r){
+    var ph=Android.photosFor(labKey(pid,r.id));
+    if(r.date!==lastD){lastD=r.date;h+='<div style="margin-top:10px;font-weight:bold;color:#0f5b5b">'+(r.date?esc(fdate(r.date)):'بدون تاريخ')+'</div>'}
+    h+='<div style="border-top:1px solid #dde;margin-top:6px;padding-top:6px">'+
+      '<div class="row"><b dir="auto">'+esc(r.test||'تحليل (صورة)')+'</b><span dir="auto"><b>'+esc(r.val||'')+'</b>'+(r.unit?' <span class="muted">'+esc(r.unit)+'</span>':'')+'</span></div>'+
+      '<div class="muted" style="font-size:13px">'+esc(labWhen(r))+(r.byName?' - '+esc(r.byName):'')+'</div>'+
+      (ph.length?'<div style="margin-top:4px">'+thumbs(ph,false)+'</div>':'')+
+      '<div class="row" style="gap:8px;margin-top:6px">'+
+        '<button class="b s" style="padding:6px 10px" onclick="labShot(\''+sq(pid)+'\',\''+sq(r.id)+'\',1)">📷</button>'+
+        '<button class="b s" style="padding:6px 10px" onclick="labShot(\''+sq(pid)+'\',\''+sq(r.id)+'\',0)">🖼</button>'+
+        (canChartRow({owner:r.by})?'<button class="b d" style="padding:6px 10px" onclick="labDel(\''+sq(pid)+'\',\''+sq(r.id)+'\')">'+DELI+'</button>':'')+
+      '</div></div>';
+  });
+  return h;
+}
+function labFormHtml(pid){
+  return '<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px">'+
+    '<input id="lb_d" type="date" value="'+today()+'" style="margin:0 0 6px">'+
+    '<input id="lb_t" placeholder="Test (CBC, Na, K, CRP...)" dir="auto" style="margin:0 0 6px">'+
+    '<div class="row" style="gap:8px;margin:0 0 6px"><input id="lb_v" placeholder="Result" dir="auto" style="flex:2;margin:0"><input id="lb_u" placeholder="Unit" dir="auto" style="flex:1;margin:0"></div>'+
+    '<button class="b big s" style="width:100%" onclick="labAdd(\''+sq(pid)+'\')">إضافة</button>'+
+    '<div class="row" style="gap:8px;margin-top:6px">'+
+      '<button class="b s" style="flex:1" onclick="labAddPhoto(\''+sq(pid)+'\',1)">📷 صورة تحليل</button>'+
+      '<button class="b s" style="flex:1" onclick="labAddPhoto(\''+sq(pid)+'\',0)">🖼 من المعرض</button>'+
+    '</div></div>';
+}
+function labCard(id){
+  var p=P(id);if(!p)return'';
+  var n=labOf(p).length;
+  return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+(n?n+(n===1?' entry':' entries'):'Empty')+'</span></div>'+
+    '<div id="lablist">'+labSheetHtml(id)+'</div><div id="labform">'+labFormHtml(id)+'</div></div>';
+}
+function labRender(pid){
+  var a=$('lablist');if(a)a.innerHTML=labSheetHtml(pid);
+  var c=$('labn');if(c){var p=P(pid),n=p?labOf(p).length:0;c.textContent=n?(n+(n===1?' entry':' entries')):'Empty'}
+}
+function labAdd(pid){
+  var p=P(pid);if(!p)return;
+  var d=($('lb_d')&&$('lb_d').value)||today();
+  var t=($('lb_t').value||'').trim(),v=($('lb_v').value||'').trim(),u=($('lb_u').value||'').trim();
+  if(!t&&!v){alert('اكتب اسم التحليل أو النتيجة');return}
+  labOf(p).push({id:'lb'+uid(),date:d,test:t,val:v,unit:u,at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')});
+  save();labRender(pid);
+  ['lb_t','lb_v','lb_u'].forEach(function(k){var e=$(k);if(e)e.value=''});
+}
+function labAddPhoto(pid,cam){
+  var p=P(pid);if(!p)return;
+  var d=($('lb_d')&&$('lb_d').value)||today();
+  var e={id:'lb'+uid(),date:d,test:'',val:'',unit:'',at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')};
+  labOf(p).push(e);save();labRender(pid);
+  labShot(pid,e.id,cam);
+}
+function labShot(pid,eid,cam){
+  window.curPhPatientId=pid;window.curPhVisitId=labKey(pid,eid);
+  window.__labPend={pid:pid};
+  if(cam)Android.camera();else Android.gallery();
+}
+function labDel(pid,id){
+  var p=P(pid);if(!p)return;
+  var r=labOf(p).find(function(x){return x.id===id});if(!r)return;
+  if(!canChartRow({owner:r.by})){alert('التحليل ده لدكتور تاني - مش مسموح تحذفه');return}
+  if(!confirm('حذف التحليل'+(r.test?' ('+r.test+')':'')+'؟'))return;
+  Android.photosWithPrefix(labKey(pid,id)).forEach(function(i){Android.del(i)});
+  p.labSheet=labOf(p).filter(function(x){return x.id!==id});
+  save();labRender(pid);
 }
 /* ---- discharge / archive ---- */
 function dischargePatient(id){
@@ -1474,12 +1558,18 @@ var freeT=null;
 function freeStamp(p){
   return p.freeNoteAt?('آخر تعديل: '+esc(fdate(p.freeNoteAt.slice(0,10)))+' '+esc(p.freeNoteAt.slice(11,16))+(p.freeNoteByName?' - '+esc(p.freeNoteByName):'')):'بيتحفظ تلقائي';
 }
-function freeCard(id){
+function consCard(id){
   var p=P(id);if(!p)return'';
-  return '<div class="card"><div class="row"><b>ملاحظات حرة</b><span class="muted">محفوظة مع المريض</span></div>'+
-    '<textarea id="fn_t" dir="auto" placeholder="اكتب أي كلام حر عن حالة الطفل..." style="margin-top:8px;min-height:110px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit" oninput="freeSave(\''+sq(id)+'\')" onblur="freeSaveNow(\''+sq(id)+'\')">'+esc(p.freeNote||'')+'</textarea>'+
-    '<div class="muted" id="fn_s" style="font-size:13px;margin-top:4px">'+freeStamp(p)+'</div></div>';
+  var n=noteLogOf(p).length;
+  return '<div class="card" id="consbox" data-pid="'+esc(id)+'">'+
+    '<div class="row"><b>Consultations</b><span class="muted" id="cons_n">'+(n?n+(n===1?' note':' notes'):'None')+'</span></div>'+
+    '<textarea id="fn_t" data-pid="'+esc(id)+'" dir="auto" placeholder="اكتب ملاحظة الكونسلتيشن..." style="margin-top:8px;min-height:110px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit" oninput="freeSave(\''+sq(id)+'\')" onblur="freeSaveNow(\''+sq(id)+'\')">'+esc(p.freeNote||'')+'</textarea>'+
+    '<div class="muted" id="fn_s" style="font-size:13px;margin-top:4px">'+freeStamp(p)+'</div>'+
+    '<div id="nlbox" data-pid="'+esc(id)+'">'+noteLogHtml(id)+'</div></div>';
 }
+window.addEventListener('pagehide',function(){
+  try{var e=document.getElementById('fn_t');if(e&&e.getAttribute('data-pid'))freeSaveNow(e.getAttribute('data-pid'))}catch(err){}
+});
 function freeSave(id){
   var p=P(id),e=$('fn_t');if(!p||!e)return;
   p.freeNote=e.value;
@@ -1505,7 +1595,7 @@ function noteWhen(r){
 function noteLogHtml(pid){
   var p=P(pid);if(!p)return'';
   var rows=noteLogOf(p).slice().sort(function(a,b){return (b.at||0)-(a.at||0)});
-  var h='<div class="row"><b>سجل الملاحظات</b><span class="muted">'+(rows.length?rows.length+(rows.length===1?' ملاحظة':' ملاحظات'):'فاضي')+'</span></div>';
+  var h='';
   rows.forEach(function(r){
     var del=canChartRow({owner:r.by})?'<button class="b d" style="padding:6px 10px;margin-top:6px" onclick="noteDel(\''+sq(pid)+'\',\''+sq(r.id)+'\')">'+DELI+'</button>':'';
     h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px">'+
@@ -1513,11 +1603,13 @@ function noteLogHtml(pid){
       (r.byName?'<div class="muted" style="font-size:13px">'+esc(r.byName)+'</div>':'')+
       (r.text?'<div dir="auto" style="white-space:pre-wrap;margin-top:4px">'+esc(r.text)+'</div>':'')+del+'</div>';
   });
-  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="nl_t" placeholder="عنوان قصير" style="margin:0 0 6px"><textarea id="nl_x" dir="auto" placeholder="اكتب الملاحظة" style="margin:0 0 6px;min-height:90px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit"></textarea><button class="b big s" style="width:100%" onclick="noteAdd(\''+sq(pid)+'\')">إضافة الملاحظة</button></div>';
+  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="nl_t" placeholder="عنوان قصير" style="margin:0 0 6px"><textarea id="nl_x" dir="auto" placeholder="اكتب الملاحظة" style="margin:0 0 6px;min-height:80px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit"></textarea><button class="b big s" style="width:100%" onclick="noteAdd(\''+sq(pid)+'\')">إضافة الملاحظة</button></div>';
   return h;
 }
-function noteLogCard(id){return '<div class="card" id="nlbox" data-pid="'+esc(id)+'">'+noteLogHtml(id)+'</div>'}
-function noteLogRender(pid){var e=$('nlbox');if(e&&e.getAttribute('data-pid')===pid)e.innerHTML=noteLogHtml(pid)}
+function noteLogRender(pid){
+  var e=$('nlbox');if(e&&e.getAttribute('data-pid')===pid)e.innerHTML=noteLogHtml(pid);
+  var c=$('cons_n');if(c){var p=P(pid),n=p?noteLogOf(p).length:0;c.textContent=n?(n+(n===1?' note':' notes')):'None'}
+}
 function noteAdd(pid){
   var p=P(pid);if(!p)return;
   var t=($('nl_t').value||'').trim(),x=($('nl_x').value||'').trim();
@@ -1549,7 +1641,7 @@ function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div cla
   if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
   if(b&&dayCur)b.innerHTML=thumbs(Android.photosFor('h:'+dayCur.pid),true)||none;
   var c=$('ph_pharm');if(c&&dayCur)c.innerHTML=thumbs(Android.photosFor('p:'+dayCur.pid+':'+dayCur.d),true)||none}
-window.onPhoto=function(id){if($('f_hist')){Android.photosFor('h:'+histPid).forEach(function(i){if(i!==id)Android.del(i)});histBox();return}curPh.push(id);phBox()};
+window.onPhoto=function(id){if($('f_hist')){Android.photosFor('h:'+histPid).forEach(function(i){if(i!==id)Android.del(i)});histBox();return}if(window.__labPend){var L=window.__labPend;window.__labPend=null;labRender(L.pid);return}curPh.push(id);phBox()};
 window.photoErr=function(m){if(m)alert(m)};
 function rmPhoto(id){if(!confirm('Delete this image?'))return;curPh=curPh.filter(function(x){return x!==id});Android.del(id);phBox()}
 function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vid||'';
@@ -1815,7 +1907,7 @@ function patientHead(id){
   h+='</div>';
   return h;
 }
-function patientTop(id){return patientHead(id)+'<div id="chk"></div><div id="daysec"></div>'}
+function patientTop(id){return patientHead(id)+'<div id="chk"></div>'+consCard(id)+'<div id="daysec"></div>'}
 function patientInit(id){
   if(isSecUI())return;
   var d=(dayCur&&dayCur.pid===id&&dayD)?dayD:today();
