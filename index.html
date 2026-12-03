@@ -1115,7 +1115,7 @@ function remCheck(){
     remMyDue().forEach(function(x){
       if(n[x.r.id])return;
       remMark(x.r.id);fired=true;
-      remNotify('ICU reminder',x.r.subject+' - '+x.p.name,'rem-'+x.r.id);
+      remNotify('ICU reminder',x.r.subject,'rem-'+x.r.id);
     });
     remAlarmSync();
     if(fired||true){remBannerRefresh();var b=$('rembox');if(b&&b.getAttribute('data-pid'))remRender(b.getAttribute('data-pid'))}
