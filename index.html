@@ -677,11 +677,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 </script>
 <script>
-var locked=true,kept=false,pinBuf='',pinMode='enter',pinFirst='',pinOk=false,hidAt=0,bioAsked=false;
+var locked=false,kept=false,pinBuf='',pinMode='enter',pinFirst='',pinOk=false,hidAt=0,bioAsked=false;
 function lkKeys(){var k='';[1,2,3,4,5,6,7,8,9,'Del',0,'OK'].forEach(function(x){k+='<button onclick="lkKey(\''+x+'\')" style="height:64px;border-radius:50%;border:0;background:#ffffff33;color:#fff;font-size:26px">'+x+'</button>'});$('lk_k').innerHTML=k}
 function lkBioBtn(){var b=$('lk_b');if(!b)return;b.style.display=(pinMode==='enter'&&Android.bioOn()&&Android.bioAvailable())?'':'none';
   var f=$('lk_f');if(f)f.style.display=(pinMode==='enter')?'':'none'}
-function lkShow(m,keep){var l=$('lock');l.style.display='flex';locked=true;pinOk=false;pinBuf='';kept=!!keep;
+function lkShow(m,keep){locked=false;var l=$('lock');if(l)l.style.display='none';return;
+  /* app-level lock removed: sign-in is the only gate */
+  pinOk=false;pinBuf='';kept=!!keep;
   if(!kept){try{$('app').innerHTML=''}catch(e){}}
   lkRender();
   pinMode=Android.hasPin()?'enter':'new';
@@ -716,11 +718,12 @@ function lkForgot(){
   try{if(window.clinicWipeLocal)window.clinicWipeLocal()}catch(e){}
   location.reload();
 }
-window.lockNow=function(){lkShow('')};
+window.lockNow=function(){};
 /* cloud.js بينادي الدالة دي بعد الدخول بدل ما يفتح القفل */
-window.clinicAuthed=function(){if(locked){lkShow('');if(!bioAsked&&Android.hasPin()&&Android.bioOn()){bioAsked=true;lkBio(true)}}else{renderNow()}};
+window.clinicAuthed=function(){locked=false;var l=$('lock');if(l)l.style.display='none';renderNow()};
 function lkCover(){if(locked)return;lkShow('',true)}
 function visChanged(hidden,elapsed){
+  return;
   if(hidden){hidAt=Date.now();lkCover();return}
   var d=(typeof elapsed==='number')?elapsed:(Date.now()-(hidAt||Date.now()));hidAt=0;
   var lim=(Android.lockSecs?Android.lockSecs():30)*1000;
@@ -1542,13 +1545,7 @@ function delAppt(id){if(!confirm('حذف الموعد؟'))return;db.appts=db.app
 /* BACKUP */
 function backup(){
   setT('Backup',true);
-  R(dayRemCard()+'<div class="card"><b>Security</b><div style="margin:8px 0"><button class="b big s" onclick="lockNow()">Lock the app now</button>'+
-   (Android.bioAvailable()?(Android.bioOn()
-     ? '<div class="muted">Biometrics are on for this device.</div><button class="b big s" onclick="Android.bioOff()">Turn off biometrics (PIN stays active)</button>'
-     : '<button class="b big s" onclick="Android.bioEnroll()">Enable biometric unlock</button>')
-     : '<div class="muted">Biometrics are not available in this browser. The PIN always works.</div>')+
-   '<button class="b big s" style="margin-top:10px" onclick="chPin()">Change PIN</button></div></div>'+
-   '<div class="card"><b>Storage</b>'+storLine()+'</div>'+
+  R(dayRemCard()+'<div class="card"><b>Storage</b>'+storLine()+'</div>'+
    '<div class="card"><p>Data is saved online and syncs between devices by itself. Take a backup once a week as extra insurance and send it to yourself (WhatsApp or Gmail).</p>'+
    '<button class="b big" onclick="Android.share(JSON.stringify(db))">Share a backup</button>'+
    '<button class="b big s" onclick="Android.copy(JSON.stringify(db));alert(\'Copied\')">Copy to clipboard</button></div>'+
@@ -1833,13 +1830,13 @@ function storLine(){
 }
 function bioBanner(){
   try{
+    return '';
     if(isSecUI()||!Android.bioAvailable()||Android.bioOn()||!Android.hasPin()||localStorage.getItem('icu_bio_skip'))return '';
     return '<div class="card" style="background:#fff4d6"><b>Faster unlock with biometrics / Face ID</b><div class="row" style="gap:8px;margin-top:8px"><button class="b" style="flex:1" onclick="Android.bioEnroll().then(function(){home()})">Enable</button><button class="b s" style="flex:1" onclick="localStorage.setItem(\'clinic_bio_skip\',\'1\');home()">Not now</button></div></div>';
   }catch(e){return ''}
 }
 
 stack=[home];home();
-lkShow('');
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 <!-- web build 3 --></body></html>
