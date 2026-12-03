@@ -1621,9 +1621,9 @@ function labRows(p){
   });
 }
 function labWhen(r){
-  if(!r.at)return r.date?fdate(r.date):'';
+  if(!r.at)return r.date?dEn(r.date):'';
   var d=new Date(r.at);
-  return fdate(d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()))+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+  return p2(d.getHours())+':'+p2(d.getMinutes());
 }
 function labSheetHtml(pid){
   var p=P(pid);if(!p)return'';
@@ -1646,13 +1646,13 @@ function labFormHtml(pid){return ''}
 function labCard(id){
   var p=P(id);if(!p)return'';
   var n=labRows(p).length;
-  return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+(n?n+(n===1?' photo':' photos'):'Empty')+'</span></div>'+
+  return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+dEn(labDay())+' · '+(n?n+(n===1?' photo':' photos'):'Empty')+'</span></div>'+
     '<div id="lablist">'+labSheetHtml(id)+'</div>'+
     '<button class="b big" style="margin-top:10px;width:100%" onclick="labAddPhoto(\''+sq(id)+'\')">Add lab photo</button></div>';
 }
 function labRender(pid){
   var a=$('lablist');if(a)a.innerHTML=labSheetHtml(pid);
-  var c=$('labn');if(c){var p=P(pid),n=p?labRows(p).length:0;c.textContent=n?(n+(n===1?' photo':' photos')):'Empty'}
+  var c=$('labn');if(c){var p=P(pid),n=p?labRows(p).length:0;c.textContent=dEn(labDay())+' · '+(n?(n+(n===1?' photo':' photos')):'Empty')}
 }
 function labAdd(pid){}
 function labAddPhoto(pid){
