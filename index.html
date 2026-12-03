@@ -386,6 +386,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     warn('parked', ent + ' ' + oid + ' ' + (why || ''));
   }
   function parkedAll() { return lsGet(K_PARK, []) || []; }
+  function entLabel(e) {
+    return ({patients:'Patient record', visits:'Visit', appts:'Appointment', vsched:'Vaccination schedule',
+      drugs:'Drug chart', dayrecs:'Day note', tasks:'Task', voices:'Voice note', money:'Payment'})[e] || e;
+  }
   function closeParked() { var d = el('parkBox'); if (d) d.remove(); }
   function openParked() {
     closeParked();
@@ -398,7 +402,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     for (var i = 0; i < p.length; i++) {
       var x = p[i], when = x.at ? new Date(x.at) : null;
       var wt = when ? (p2(when.getDate()) + '/' + p2(when.getMonth() + 1) + '/' + when.getFullYear() + ' ' + p2(when.getHours()) + ':' + p2(when.getMinutes())) : '';
-      h += '<div class="card"><div><b>' + esc(x.e) + '</b> <span class="muted">' + esc(wt) + '</span></div>'
+      h += '<div class="card"><div><b>' + esc(entLabel(x.e)) + '</b> <span class="muted">' + esc(wt) + '</span></div>'
         + '<div class="muted">' + esc(x.why) + '</div>'
         + '<button class="b d" style="margin-top:8px" onclick="parkRemove(' + i + ')">Remove</button></div>';
     }
