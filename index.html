@@ -82,6 +82,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       K_PULL = 'icu_pull_v1', K_PIN = 'icu_pin_v1', K_BIO = 'icu_bio_v1',
       K_ROLE = 'icu_role_v1', K_MEM = 'icu_member_v1',
       K_CRED = 'icu_cred_v1', K_TRIES = 'icu_pin_tries_v1', K_BLOCK = 'icu_pin_block_v1';
+  var K_PARK = 'icu_parked_v1';
   var sb = null, session = null, member = null;
   var SEC_ENT = ['appts', 'patients'];
   function isSec() { return !!(member && member.role === 'secretary'); }
@@ -298,53 +299,123 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   async function flush() {
     if (flushing || !sb || !session) return;
     var ops = lsGet(K_OUT, []);
-    if (!ops.length) return;
+    if (!ops.length) { setStatus('Synced'); return; }
     flushing = true;
     var cid = member ? member.clinic_id : null, uid = session.user.id;
-    var byEnt = {}, again = false;
+    var done = {}, failedMsg = '';
+    function mark(o) { done[JSON.stringify(o)] = 1; }
+    function isRls(err) { return !!err && (err.code === '42501' || /row-level security/i.test(err.message || '')); }
+    function park(o, why) { parkOp(o, why); mark(o); }
     try {
+      var byEnt = {}, delOps = [];
       for (var i = 0; i < ops.length; i++) {
         var o = ops[i];
         if (o.t === 'money') {
           if (member && member.can_see_money) {
-            var rm = await sb.from('visit_money').upsert(
-              { id: o.id, clinic_id: cid, visit_id: o.id, fee: num(o.v[0]), paid: num(o.v[1]), updated_by: uid, updated_at: new Date().toISOString() },
-              { onConflict: 'id' });
-            if (rm.error) throw rm.error;
-          }
+            try {
+              var rm = await sb.from('visit_money').upsert(
+                { id: o.id, clinic_id: cid, visit_id: o.id, fee: num(o.v[0]), paid: num(o.v[1]), updated_by: uid, updated_at: new Date().toISOString() },
+                { onConflict: 'id' });
+              if (rm.error) throw rm.error;
+              mark(o);
+            } catch (e1) { failedMsg = (e1 && e1.message) || 'money upload failed'; }
+          } else { mark(o); }
           continue;
         }
-        if (o.t === 'del') {
-          var rd = await sb.from(tbl(o.e)).update(delPatch(o.e, uid)).eq('id', o.id);
+        if (o.t === 'del') { delOps.push(o); continue; }
+        (byEnt[o.e] = byEnt[o.e] || []).push(o);
+      }
+      for (var d = 0; d < delOps.length; d++) {
+        var od = delOps[d];
+        try {
+          var rd = await sb.from(tbl(od.e)).update(delPatch(od.e, uid)).eq('id', od.id);
           if (rd.error) throw rd.error;
-          continue;
-        }
-        (byEnt[o.e] = byEnt[o.e] || []).push(rowFor(o.e, o.id, o.data, cid, uid));
+          mark(od);
+        } catch (e2) { failedMsg = (e2 && e2.message) || 'delete failed'; }
       }
       var keys = Object.keys(byEnt);
       for (var j = 0; j < keys.length; j++) {
-        var ru = await sb.from(tbl(keys[j])).upsert(byEnt[keys[j]], { onConflict: 'id' });
-        if (ru.error) throw ru.error;
+        var k = keys[j], list = byEnt[k];
+        var rows = list.map(function (op) { return rowFor(op.e, op.id, op.data, cid, uid); });
+        try {
+          var ru = await sb.from(tbl(k)).upsert(rows, { onConflict: 'id' });
+          if (ru.error) throw ru.error;
+          list.forEach(mark);
+        } catch (e3) {
+          /* one row the server refuses must not block the rest: retry this table one row at a time */
+          for (var r = 0; r < rows.length; r++) {
+            try {
+              var one = await sb.from(tbl(k)).upsert([rows[r]], { onConflict: 'id' });
+              if (one.error) throw one.error;
+              mark(list[r]);
+            } catch (e4) {
+              var own = list[r].data && list[r].data.owner;
+              if (isRls(e4) && own && own !== uid) park(list[r], 'Saved by another doctor (' + k + '). The server does not accept it from this account.');
+              else failedMsg = (e4 && e4.message) || 'upload failed';
+            }
+          }
+        }
       }
-      /* keep edits that arrived while this flush was running (they were not uploaded yet) */
-      var sentSet = {}; ops.forEach(function (o) { sentSet[JSON.stringify(o)] = 1; });
-      var rest = lsGet(K_OUT, []).filter(function (o) { return !sentSet[JSON.stringify(o)]; });
+      var rest = lsGet(K_OUT, []).filter(function (o) { return !done[JSON.stringify(o)]; });
       lsSet(K_OUT, rest);
       if (!rest.length) lsSet(K_SNAP, currentSnap());
-      again = rest.length > 0;
-      setStatus('Synced');
+      if (rest.length) setStatus('Not synced - will retry' + (failedMsg ? ': ' + String(failedMsg).slice(0, 70) : ''));
+      else setStatus('Synced');
     } catch (err) {
       warn('flush', err && err.message);
-      setStatus('Not synced - will retry');
+      setStatus('Not synced - will retry' + (err && err.message ? ': ' + String(err.message).slice(0, 70) : ''));
     }
     flushing = false;
-    if (again) setTimeout(flush, 50);
   }
+
+  function parkOp(o, why) {
+    var p = lsGet(K_PARK, []) || [];
+    p.push({ e: o.e || 'money', id: o.id || '', t: o.t, why: why || '', at: Date.now() });
+    if (p.length > 200) p = p.slice(p.length - 200);
+    lsSet(K_PARK, p);
+    warn('parked', (o.e || 'money') + ' ' + (o.id || '') + ' ' + (why || ''));
+  }
+  function parkedAll() { return lsGet(K_PARK, []) || []; }
+  function closeParked() { var d = el('parkBox'); if (d) d.remove(); }
+  function openParked() {
+    closeParked();
+    var p = parkedAll();
+    var h = '<div style="position:fixed;inset:0;background:#0007;z-index:150;overflow:auto" onclick="if(event.target===this)closeParked()">'
+      + '<div style="background:#fff;max-width:430px;margin:40px auto;border-radius:12px;padding:14px">'
+      + '<div class="row"><b>Changes saved only on this phone</b><button class="b s" onclick="closeParked()">Close</button></div>'
+      + '<div class="muted" style="margin:8px 0">The server refused these changes, so they were left out instead of blocking the rest. They stay on this phone only. Remove one to clear it from this list.</div>';
+    if (!p.length) h += '<div>Nothing here.</div>';
+    for (var i = 0; i < p.length; i++) {
+      var x = p[i], when = x.at ? new Date(x.at) : null;
+      var wt = when ? (p2(when.getDate()) + '/' + p2(when.getMonth() + 1) + '/' + when.getFullYear() + ' ' + p2(when.getHours()) + ':' + p2(when.getMinutes())) : '';
+      h += '<div class="card"><div><b>' + esc(x.e) + '</b> <span class="muted">' + esc(wt) + '</span></div>'
+        + '<div class="muted">' + esc(x.why) + '</div>'
+        + '<button class="b d" style="margin-top:8px" onclick="parkRemove(' + i + ')">Remove</button></div>';
+    }
+    if (p.length) h += '<button class="b" style="width:100%" onclick="parkRemove(-1)">Clear all</button>';
+    h += '</div></div>';
+    var box = document.createElement('div'); box.id = 'parkBox'; box.innerHTML = h; document.body.appendChild(box);
+  }
+  function parkRemove(i) {
+    var p = parkedAll();
+    if (i < 0) p = []; else p.splice(i, 1);
+    lsSet(K_PARK, p);
+    closeParked();
+    if (p.length) openParked();
+    setStatus('Synced');
+  }
+  window.openParked = openParked; window.closeParked = closeParked; window.parkRemove = parkRemove;
 
   function setStatus(t) {
     var s = el('cloudStatus'); if (!s) return;
-    s.textContent = t || '';
-    s.style.opacity = t ? '1' : '0';
+    var np = parkedAll().length;
+    var txt = t || '';
+    if (np) txt = (txt ? txt + ' · ' : '') + np + (np === 1 ? ' change saved only on this phone - tap' : ' changes saved only on this phone - tap');
+    s.textContent = txt || '';
+    s.style.opacity = txt ? '1' : '0';
+    s.style.pointerEvents = np ? 'auto' : 'none';
+    s.style.cursor = np ? 'pointer' : 'default';
+    s.onclick = np ? function () { openParked(); } : null;
   }
 
   /* ---------- realtime ---------- */
