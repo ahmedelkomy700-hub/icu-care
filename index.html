@@ -365,6 +365,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   /* ---------- ui ---------- */
   function refreshUI() {
     try {
+      try { if (window.learnNames) window.learnNames(); } catch (e0) {}
       var a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { refreshLater = true; return; }
       var y = window.scrollY || window.pageYOffset || 0;
@@ -779,6 +780,24 @@ function tMask(el){var v=String(el.value||'').replace(/[^\d]/g,'').slice(0,4);el
 function tVal(el){var m=String(el&&el.value||'').trim().match(/^(\d{1,2}):(\d{1,2})$/);if(!m)return'';return p2(Math.min(23,+m[1]))+':'+p2(Math.min(59,+m[2]))}
 function dField(id,iso,extra,ph){return '<input id="'+id+'" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="'+(ph||'dd/mm/yyyy')+'" value="'+esc(dText(iso))+'" oninput="dMask(this)" style="'+(extra||'')+'">'}
 /* display names: never show a raw account/email where a doctor's name belongs */
+function learnNames(){
+  try{
+    var map=window.__names=window.__names||{};
+    var pairs=[['by','byName'],['doneBy','doneByName'],['freeNoteBy','freeNoteByName']];
+    function walk(o,d){
+      if(!o||typeof o!=='object'||d>6)return;
+      if(Object.prototype.toString.call(o)==='[object Array]'){for(var i=0;i<o.length;i++)walk(o[i],d+1);return;}
+      for(var p=0;p<pairs.length;p++){
+        var e=o[pairs[p][0]],n=o[pairs[p][1]];
+        if(typeof e==='string'&&e&&typeof n==='string'&&n&&n.indexOf('@')<0&&n.length<40){
+          map[e]=n; if(e.indexOf('@')>0) map[e.split('@')[0]]=n;
+        }
+      }
+      for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k)) walk(o[k],d+1); }
+    }
+    if(typeof db!=='undefined'&&db) walk(db,0);
+  }catch(err){}
+}
 function dispName(by,byName){
   var n=String(byName||'').trim(),e=String(by||'').trim();
   var map=window.__names||{};
