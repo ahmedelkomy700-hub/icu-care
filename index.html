@@ -1224,8 +1224,8 @@ function saveRem(){
 /* HOME */
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a></div>');
-  plist();
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a></div>');
+  archBar();plist();
 }
 var chartDirty=false,chartT=null;
 function chartOf(p){if(!p)return[];if(!p.chart)p.chart=[];return p.chart}
@@ -1351,18 +1351,35 @@ function newVisit(pid,aid){go(function(){visitForm(pid,null,aid)})}
 /* PATIENTS */
 function patients(){
   setT('Patient files',true);
-  R('<input id="q" placeholder="Search by name or phone" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">'+(isSecUI()?'+ New patient':'+ New patient')+'</button>');
-  plist();
+  R('<div id="arb"></div><input id="q" placeholder="Search by name or phone" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">'+(isSecUI()?'+ New patient':'+ New patient')+'</button>');
+  archBar();plist();
 }
+var archView=false;
 function plist(){
   if(!$('q')||!$('pl'))return;
   var q=($('q').value||'').trim();
-  var l=db.patients.filter(function(p){return !q||(p.name||'').indexOf(q)>-1}).sort(function(a,b){return a.name<b.name?-1:1});
+  var l=db.patients.filter(function(p){
+    if(!!p.discharged!==archView)return false;
+    return !q||(p.name||'').indexOf(q)>-1;
+  }).sort(function(a,b){
+    if(archView){var x=a.disDate||'',y=b.disDate||'';if(x!==y)return x<y?1:-1;}
+    return a.name<b.name?-1:1;
+  });
   var h='';
-  l.forEach(function(p){h+='<div class="card" onclick="go(function(){patient(\''+p.id+'\')})"><div class="row"><b>'+esc(p.name)+'</b><span class="muted">'+esc(ageOf(p))+'</span></div>'+(p.allergy?'<div style="color:#c0392b;font-weight:bold">⚠️ Allergy: '+esc(p.allergy)+'</div>':'')+'</div>'});
-  if(!l.length)h='<div class="card muted">No patients'+(q?' with this name':' yet. Tap + New patient')+'</div>';
+  l.forEach(function(p){h+='<div class="card" onclick="go(function(){patient(\''+p.id+'\')})"><div class="row"><b>'+esc(p.name)+'</b><span class="muted">'+esc(ageOf(p))+'</span></div>'+(archView&&p.disDate?'<div class="muted">تحويل: '+esc(fdate(p.disDate))+(p.disByName?' - '+esc(p.disByName):'')+'</div>':'')+(p.allergy?'<div style="color:#c0392b;font-weight:bold">⚠️ Allergy: '+esc(p.allergy)+'</div>':'')+'</div>'});
+  if(!l.length)h='<div class="card muted">'+(archView?'لا يوجد مرضى في الأرشيف':'No patients'+(q?' with this name':' yet. Tap + New patient'))+'</div>';
   $('pl').innerHTML=h;
 }
+function archBar(){
+  var e=$('arb');if(!e)return;
+  var n=db.patients.filter(function(p){return !!p.discharged}).length;
+  var a=db.patients.filter(function(p){return !p.discharged}).length;
+  e.innerHTML='<div class="row" style="gap:8px;margin:0 0 8px">'+
+    '<button class="b s" style="flex:1;'+(archView?'opacity:.5':'')+'" onclick="archToggle(0)">المرضى الحاليين ('+a+')</button>'+
+    '<button class="b s" style="flex:1;'+(archView?'':'opacity:.5')+'" onclick="archToggle(1)">الأرشيف ('+n+')</button></div>'+
+    (archView?'<div class="muted" style="margin:0 0 8px;font-size:13px">المرضى المحوّلين - كل بياناتهم محفوظة. اضغط على المريض لفتح ملفه أو إرجاعه.</div>':'');
+}
+function archToggle(v){archView=!!v;archBar();plist()}
 function ageParts(p){
   if(p.ageY!==undefined||p.ageM!==undefined)return{y:p.ageY==null?'':p.ageY,m:p.ageM==null?'':p.ageM};
   var a=ageOf(p);if(!a)return{y:'',m:''};
@@ -1427,9 +1444,94 @@ function patient(id){
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
   var h=remCard(id)+patientTop(id);
+  h+=freeCard(id);
   h+=patientHist(id);
   h+=patientExtras(id);
+  h+=noteLogCard(id);
   R(h);patientInit(id);
+}
+/* ---- discharge / archive ---- */
+function dischargePatient(id){
+  var p=P(id);if(!p)return;
+  if(!confirm('تحويل '+p.name+'؟\nهيتشال من قائمة المرضى الحاليين، وكل بياناته تفضل محفوظة في الأرشيف، وتقدر ترجعه في أي وقت.'))return;
+  p.discharged=true;p.disDate=today();p.disAt=Date.now();
+  p.disBy=(window.myId?window.myId():'');p.disByName=(window.myName?window.myName():'');
+  save();
+  archView=false;
+  stack=[home];go(patients);
+}
+function reopenPatient(id){
+  var p=P(id);if(!p)return;
+  if(!confirm('إرجاع '+p.name+' لقائمة المرضى الحاليين؟'))return;
+  p.discharged=false;p.reopenDate=today();p.reopenAt=Date.now();
+  p.reopenByName=(window.myName?window.myName():'');
+  save();
+  archView=false;
+  stack=[home];go(patients);
+}
+/* ---- free text note (saved with the patient) ---- */
+var freeT=null;
+function freeStamp(p){
+  return p.freeNoteAt?('آخر تعديل: '+esc(fdate(p.freeNoteAt.slice(0,10)))+' '+esc(p.freeNoteAt.slice(11,16))+(p.freeNoteByName?' - '+esc(p.freeNoteByName):'')):'بيتحفظ تلقائي';
+}
+function freeCard(id){
+  var p=P(id);if(!p)return'';
+  return '<div class="card"><div class="row"><b>ملاحظات حرة</b><span class="muted">محفوظة مع المريض</span></div>'+
+    '<textarea id="fn_t" dir="auto" placeholder="اكتب أي كلام حر عن حالة الطفل..." style="margin-top:8px;min-height:110px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit" oninput="freeSave(\''+sq(id)+'\')" onblur="freeSaveNow(\''+sq(id)+'\')">'+esc(p.freeNote||'')+'</textarea>'+
+    '<div class="muted" id="fn_s" style="font-size:13px;margin-top:4px">'+freeStamp(p)+'</div></div>';
+}
+function freeSave(id){
+  var p=P(id),e=$('fn_t');if(!p||!e)return;
+  p.freeNote=e.value;
+  clearTimeout(freeT);freeT=setTimeout(function(){freeSaveNow(id)},400);
+}
+function freeSaveNow(id){
+  var p=P(id),e=$('fn_t');if(!p)return;
+  if(e)p.freeNote=e.value;
+  clearTimeout(freeT);
+  var d=new Date();
+  p.freeNoteAt=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+  p.freeNoteByName=(window.myName?window.myName():'');
+  save();
+  var s=$('fn_s');if(s)s.textContent=freeStamp(p);
+}
+/* ---- notes log (many titled entries, deletable) ---- */
+function noteLogOf(p){if(!p)return[];if(!p.noteLog)p.noteLog=[];return p.noteLog}
+function noteWhen(r){
+  if(!r.at)return'';
+  var d=new Date(r.at);
+  return fdate(d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()))+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+}
+function noteLogHtml(pid){
+  var p=P(pid);if(!p)return'';
+  var rows=noteLogOf(p).slice().sort(function(a,b){return (b.at||0)-(a.at||0)});
+  var h='<div class="row"><b>سجل الملاحظات</b><span class="muted">'+(rows.length?rows.length+(rows.length===1?' ملاحظة':' ملاحظات'):'فاضي')+'</span></div>';
+  rows.forEach(function(r){
+    var del=canChartRow({owner:r.by})?'<button class="b d" style="padding:6px 10px;margin-top:6px" onclick="noteDel(\''+sq(pid)+'\',\''+sq(r.id)+'\')">'+DELI+'</button>':'';
+    h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px">'+
+      '<div class="row"><b>'+esc(r.title||'ملاحظة')+'</b><span class="muted">'+esc(noteWhen(r))+'</span></div>'+
+      (r.byName?'<div class="muted" style="font-size:13px">'+esc(r.byName)+'</div>':'')+
+      (r.text?'<div dir="auto" style="white-space:pre-wrap;margin-top:4px">'+esc(r.text)+'</div>':'')+del+'</div>';
+  });
+  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="nl_t" placeholder="عنوان قصير" style="margin:0 0 6px"><textarea id="nl_x" dir="auto" placeholder="اكتب الملاحظة" style="margin:0 0 6px;min-height:90px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit"></textarea><button class="b big s" style="width:100%" onclick="noteAdd(\''+sq(pid)+'\')">إضافة الملاحظة</button></div>';
+  return h;
+}
+function noteLogCard(id){return '<div class="card" id="nlbox" data-pid="'+esc(id)+'">'+noteLogHtml(id)+'</div>'}
+function noteLogRender(pid){var e=$('nlbox');if(e&&e.getAttribute('data-pid')===pid)e.innerHTML=noteLogHtml(pid)}
+function noteAdd(pid){
+  var p=P(pid);if(!p)return;
+  var t=($('nl_t').value||'').trim(),x=($('nl_x').value||'').trim();
+  if(!t&&!x){alert('اكتب عنوان أو نص الملاحظة');return}
+  noteLogOf(p).push({id:'n'+uid(),title:t,text:x,at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')});
+  save();noteLogRender(pid);
+}
+function noteDel(pid,id){
+  var p=P(pid);if(!p)return;
+  var r=noteLogOf(p).find(function(x){return x.id===id});if(!r)return;
+  if(!canChartRow({owner:r.by})){alert('الملاحظة دي لدكتور تاني - مش مسموح تحذفها');return}
+  if(!confirm('حذف الملاحظة: '+(r.title||'')+'؟'))return;
+  p.noteLog=noteLogOf(p).filter(function(x){return x.id!==id});
+  save();noteLogRender(pid);
 }
 
 /* VISITS */
@@ -1703,7 +1805,14 @@ function patientHead(id){
   if(p.history)h+='<div style="margin:4px 0;font-size:16px;direction:ltr;text-align:left"><span style="color:#667">Notes:</span><pre dir="auto" style="margin:4px 0">'+esc(p.history)+'</pre></div>';
   var hp=isSecUI()?[]:Android.photosFor('h:'+id);
   if(hp.length)h+='<div style="margin-top:6px;direction:ltr;text-align:left"><span style="color:#667">History photo:</span><div>'+thumbs(hp,false)+'</div></div>';
-  h+='<button class="b s" style="margin-top:8px" onclick="go(function(){patientForm(\''+id+'\')})">Edit details</button></div>';
+  h+='<button class="b s" style="margin-top:8px" onclick="go(function(){patientForm(\''+id+'\')})">Edit details</button>';
+  if(p.discharged){
+    h+='<div style="background:#fff4e5;border:2px solid #e0a000;border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:bold">تم تحويل المريض'+(p.disDate?' - '+esc(fdate(p.disDate)):'')+(p.disByName?' - '+esc(p.disByName):'')+'</div>';
+    h+='<button class="b s" style="margin-top:4px" onclick="reopenPatient(\''+sq(id)+'\')">إرجاع للمرضى الحاليين</button>';
+  } else {
+    h+='<button class="b s" style="margin-top:8px;background:#fdecea;color:#a93226;border:1px solid #e2a0a0" onclick="dischargePatient(\''+sq(id)+'\')">تحويل (خروج من قائمة المرضى)</button>';
+  }
+  h+='</div>';
   return h;
 }
 function patientTop(id){return patientHead(id)+'<div id="chk"></div><div id="daysec"></div>'}
