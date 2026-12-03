@@ -1226,7 +1226,7 @@ function remHtml(pid){
   var open=rows.filter(function(r){return !r.done}).length,q=sq(pid);
   var h='<div class="row"><b>Reminders</b><span class="muted">'+(open?open+' open':'None')+'</span></div>';
   rows.forEach(function(r){
-    var due=remDue(r),ed=remCanEdit(r),id=sq(r.id);
+    var due=remDue(r),ed=true,id=sq(r.id);
     var tag=r.done?'<span class="tag done">Done</span>':due?'<span class="tag" style="background:#fde8e8;color:#b42318">Due</span>':'<span class="tag">Upcoming</span>';
     h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px'+(r.done?';opacity:.6':'')+'"><div class="row"><b>'+esc(r.subject)+'</b>'+tag+'</div><div class="muted">'+esc(remFmt(r.due))+(r.byName?' - set by '+esc(dispName(r.by,r.byName)):'')+'</div>'+
       (ed?'<div class="row" style="gap:8px;margin-top:6px">'+(r.done?'':'<button class="b s" style="flex:1" onclick="remDone(\''+q+'\',\''+id+'\',1)">Done</button>')+'<button class="b d" style="padding:6px 10px" onclick="remDel(\''+q+'\',\''+id+'\')">'+DELI+'</button></div>':'')+'</div>';
@@ -1254,13 +1254,12 @@ function remAdd(pid){
 }
 function remDone(pid,id,v){
   var p=P(pid);if(!p)return;
-  var r=remOf(p).find(function(x){return x.id===id});if(!r||!remCanEdit(r))return;
+  var r=remOf(p).find(function(x){return x.id===id});if(!r)return;
   r.done=!!v;r.at=Date.now();save();remRender(pid);remAlarmSync();remBannerRefresh();
 }
 function remDel(pid,id){
   var p=P(pid);if(!p)return;
   var r=remOf(p).find(function(x){return x.id===id});if(!r)return;
-  if(!remCanEdit(r)){alert('Only the doctor who set this reminder, or the admin, can remove it');return}
   if(!confirm('Remove this reminder?'))return;
   p.reminders=remOf(p).filter(function(x){return x.id!==id});save();remRender(pid);remBannerRefresh();
 }
@@ -1510,6 +1509,7 @@ function patient(id){
   var h=remCard(id)+patientTop(id);
   h+=patientHist(id);
   h+=patientExtras(id);
+  h+=patTail(id);
   R(h);patientInit(id);
 }
 /* ---- lab sheet (running results + photos) ---- */
@@ -1529,59 +1529,39 @@ function labWhen(r){
 }
 function labSheetHtml(pid){
   var p=P(pid);if(!p)return'';
-  var rows=labRows(p),h='',lastD='';
-  if(!rows.length)h+='<div class="muted" style="margin-top:6px">لا يوجد تحاليل بعد</div>';
+  var rows=labRows(p),h='';
+  if(!rows.length)h+='<div class="muted" style="margin-top:6px">No lab photos yet</div>';
   rows.forEach(function(r){
     var ph=Android.photosFor(labKey(pid,r.id));
-    if(r.date!==lastD){lastD=r.date;h+='<div style="margin-top:10px;font-weight:bold;color:#0f5b5b">'+(r.date?esc(fdate(r.date)):'بدون تاريخ')+'</div>'}
     h+='<div style="border-top:1px solid #dde;margin-top:6px;padding-top:6px">'+
-      '<div class="row"><b dir="auto">'+esc(r.test||'تحليل (صورة)')+'</b><span dir="auto"><b>'+esc(r.val||'')+'</b>'+(r.unit?' <span class="muted">'+esc(r.unit)+'</span>':'')+'</span></div>'+
       '<div class="muted" style="font-size:13px">'+esc(labWhen(r))+(r.byName?' - '+esc(dispName(r.by,r.byName)):'')+'</div>'+
-      (ph.length?'<div style="margin-top:4px">'+thumbs(ph,false)+'</div>':'')+
+      (ph.length?'<div style="margin-top:4px">'+thumbs(ph,false)+'</div>':'<div class="muted" style="font-size:13px">No photo on this entry</div>')+
       '<div class="row" style="gap:8px;margin-top:6px">'+
-        '<button class="b s" style="padding:6px 10px" onclick="labShot(\''+sq(pid)+'\',\''+sq(r.id)+'\',1)">📷</button>'+
-        '<button class="b s" style="padding:6px 10px" onclick="labShot(\''+sq(pid)+'\',\''+sq(r.id)+'\',0)">🖼</button>'+
+        '<button class="b s" style="padding:6px 10px" onclick="labShot(\''+sq(pid)+'\',\''+sq(r.id)+'\',1)">Camera</button>'+
+        '<button class="b s" style="padding:6px 10px" onclick="labShot(\''+sq(pid)+'\',\''+sq(r.id)+'\',0)">Gallery</button>'+
         (canChartRow({owner:r.by})?'<button class="b d" style="padding:6px 10px" onclick="labDel(\''+sq(pid)+'\',\''+sq(r.id)+'\')">'+DELI+'</button>':'')+
       '</div></div>';
   });
   return h;
 }
-function labFormHtml(pid){
-  return '<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px">'+
-    '<input id="lb_d" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/yyyy" value="'+dText(today())+'" oninput="dMask(this)" style="margin:0 0 6px">'+
-    '<input id="lb_t" placeholder="Test (CBC, Na, K, CRP...)" dir="auto" style="margin:0 0 6px">'+
-    '<div class="row" style="gap:8px;margin:0 0 6px"><input id="lb_v" placeholder="Result" dir="auto" style="flex:2;margin:0"><input id="lb_u" placeholder="Unit" dir="auto" style="flex:1;margin:0"></div>'+
-    '<button class="b big s" style="width:100%" onclick="labAdd(\''+sq(pid)+'\')">إضافة</button>'+
-    '<div class="row" style="gap:8px;margin-top:6px">'+
-      '<button class="b s" style="flex:1" onclick="labAddPhoto(\''+sq(pid)+'\',1)">📷 صورة تحليل</button>'+
-      '<button class="b s" style="flex:1" onclick="labAddPhoto(\''+sq(pid)+'\',0)">🖼 من المعرض</button>'+
-    '</div></div>';
-}
+function labFormHtml(pid){return ''}
 function labCard(id){
   var p=P(id);if(!p)return'';
   var n=labOf(p).length;
-  return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+(n?n+(n===1?' entry':' entries'):'Empty')+'</span></div>'+
-    '<div id="lablist">'+labSheetHtml(id)+'</div><div id="labform">'+labFormHtml(id)+'</div></div>';
+  return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+(n?n+(n===1?' photo':' photos'):'Empty')+'</span></div>'+
+    '<div id="lablist">'+labSheetHtml(id)+'</div>'+
+    '<button class="b big" style="margin-top:10px;width:100%" onclick="labAddPhoto(\''+sq(id)+'\')">Add lab photo</button></div>';
 }
 function labRender(pid){
   var a=$('lablist');if(a)a.innerHTML=labSheetHtml(pid);
-  var c=$('labn');if(c){var p=P(pid),n=p?labOf(p).length:0;c.textContent=n?(n+(n===1?' entry':' entries')):'Empty'}
+  var c=$('labn');if(c){var p=P(pid),n=p?labOf(p).length:0;c.textContent=n?(n+(n===1?' photo':' photos')):'Empty'}
 }
-function labAdd(pid){
+function labAdd(pid){}
+function labAddPhoto(pid){
   var p=P(pid);if(!p)return;
-  var d=dVal($('lb_d'))||today();
-  var t=($('lb_t').value||'').trim(),v=($('lb_v').value||'').trim(),u=($('lb_u').value||'').trim();
-  if(!t&&!v){alert('اكتب اسم التحليل أو النتيجة');return}
-  labOf(p).push({id:'lb'+uid(),date:d,test:t,val:v,unit:u,at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')});
-  save();labRender(pid);
-  ['lb_t','lb_v','lb_u'].forEach(function(k){var e=$(k);if(e)e.value=''});
-}
-function labAddPhoto(pid,cam){
-  var p=P(pid);if(!p)return;
-  var d=dVal($('lb_d'))||today();
-  var e={id:'lb'+uid(),date:d,test:'',val:'',unit:'',at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')};
+  var e={id:'lb'+uid(),date:today(),at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')};
   labOf(p).push(e);save();labRender(pid);
-  labShot(pid,e.id,cam);
+  labShot(pid,e.id,0);
 }
 function labShot(pid,eid,cam){
   window.curPhPatientId=pid;window.curPhVisitId=labKey(pid,eid);
@@ -1626,10 +1606,34 @@ function consCard(id){
   var n=noteLogOf(p).length;
   p.freeNoteSeen=(p.freeNote||'');
   return '<div class="card" id="consbox" data-pid="'+esc(id)+'">'+
-    '<div class="row"><b>Consultations</b><span class="muted" id="cons_n">'+(n?n+(n===1?' note':' notes'):'None')+'</span></div>'+
+    '<div class="row"><b>Consultations</b><button class="b s" style="padding:6px 12px;flex:none" onclick="consForm(\''+sq(id)+'\')">+ Add consultation</button></div>'+
     '<textarea id="fn_t" data-pid="'+esc(id)+'" dir="auto" placeholder="اكتب ملاحظة الكونسلتيشن..." style="margin-top:8px;min-height:110px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit" oninput="freeSave(\''+sq(id)+'\')" onblur="freeSaveNow(\''+sq(id)+'\')">'+esc(p.freeNote||'')+'</textarea>'+
     '<div class="muted" id="fn_s" style="font-size:13px;margin-top:4px">'+freeStamp(p)+'</div>'+
+    '<div id="cons_f" style="display:none">'+consFormHtml(id)+'</div>'+
     '<div id="nlbox" data-pid="'+esc(id)+'">'+noteLogHtml(id)+'</div></div>';
+}
+function consFormHtml(pid){
+  var q=sq(pid);
+  return '<div style="border:1px solid #ccd;border-radius:10px;padding:10px;margin-top:10px;background:#f7fafa">'+
+   '<label>Consultation name</label><input id="cf_n" dir="auto" placeholder="e.g. renal consultation" style="margin:0 0 6px">'+
+   '<label>History</label><textarea id="cf_h" dir="auto" placeholder="History" style="margin:0 0 6px;min-height:70px"></textarea>'+
+   '<label>Summary</label><textarea id="cf_s" dir="auto" placeholder="Summary" style="margin:0 0 6px;min-height:70px"></textarea>'+
+   '<button class="b big" style="width:100%" onclick="consAdd(\''+q+'\')">Save consultation</button></div>';
+}
+function consForm(pid){
+  var e=$('cons_f');if(!e)return;
+  var show=e.style.display==='none';
+  e.style.display=show?'block':'none';
+  if(show){var n=$('cf_n');if(n)n.focus()}
+}
+function consAdd(pid){
+  var p=P(pid);if(!p)return;
+  var n=($('cf_n')?$('cf_n').value:'').trim(),hi=($('cf_h')?$('cf_h').value:'').trim(),su=($('cf_s')?$('cf_s').value:'').trim();
+  if(!n&&!hi&&!su){alert('Enter the consultation name, history or summary');return}
+  noteLogOf(p).push({id:'n'+uid(),name:n,hist:hi,summ:su,at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')});
+  save();noteLogRender(pid);
+  ['cf_n','cf_h','cf_s'].forEach(function(k){var e=$(k);if(e)e.value=''});
+  var f=$('cons_f');if(f)f.style.display='none';
 }
 window.addEventListener('pagehide',function(){
   try{var e=document.getElementById('fn_t');if(e&&e.getAttribute('data-pid'))freeSaveNow(e.getAttribute('data-pid'))}catch(err){}
@@ -1666,16 +1670,16 @@ function noteLogHtml(pid){
   rows.forEach(function(r){
     var del=canChartRow({owner:r.by})?'<button class="b d" style="padding:6px 10px;margin-top:6px" onclick="noteDel(\''+sq(pid)+'\',\''+sq(r.id)+'\')">'+DELI+'</button>':'';
     h+='<div style="border-top:1px solid #dde;margin-top:8px;padding-top:8px">'+
-      '<div class="row"><b>'+esc(r.title||'ملاحظة')+'</b><span class="muted">'+esc(noteWhen(r))+'</span></div>'+
-      (r.byName?'<div class="muted" style="font-size:13px">'+esc(dispName(r.by,r.byName))+'</div>':'')+
-      (r.text?'<div dir="auto" style="white-space:pre-wrap;margin-top:4px">'+esc(r.text)+'</div>':'')+del+'</div>';
+      '<div class="row"><b dir="auto">'+esc(r.name||r.title||'Consultation')+'</b><span class="muted">'+esc(noteWhen(r))+'</span></div>'+
+      ((r.hist||'')?'<div style="margin-top:4px"><span class="muted">History:</span> <span dir="auto" style="white-space:pre-wrap">'+esc(r.hist)+'</span></div>':'')+
+      ((r.summ||r.text||'')?'<div style="margin-top:4px"><span class="muted">Summary:</span> <span dir="auto" style="white-space:pre-wrap">'+esc(r.summ||r.text)+'</span></div>':'')+
+      (r.byName?'<div class="muted" style="font-size:13px">'+esc(dispName(r.by,r.byName))+'</div>':'')+del+'</div>';
   });
-  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="nl_t" placeholder="عنوان قصير" style="margin:0 0 6px"><textarea id="nl_x" dir="auto" placeholder="اكتب الملاحظة" style="margin:0 0 6px;min-height:80px;background:#fff;width:100%;box-sizing:border-box;border:1px solid #ccd;border-radius:10px;padding:10px;font-size:16px;font-family:inherit"></textarea><button class="b big s" style="width:100%" onclick="noteAdd(\''+sq(pid)+'\')">إضافة الملاحظة</button></div>';
   return h;
 }
 function noteLogRender(pid){
   var e=$('nlbox');if(e&&e.getAttribute('data-pid')===pid)e.innerHTML=noteLogHtml(pid);
-  var c=$('cons_n');if(c){var p=P(pid),n=p?noteLogOf(p).length:0;c.textContent=n?(n+(n===1?' note':' notes')):'None'}
+
 }
 function noteAdd(pid){
   var p=P(pid);if(!p)return;
@@ -1954,7 +1958,7 @@ function dEn(s){if(!s)return '';var a=s.split('-');return a[2]+'/'+a[1]+'/'+a[0]
 function patientHead(id){
   var p=P(id);if(!p)return '';
   var r=function(l,v,sz){return '<div style="font-size:'+(sz||17)+'px;margin:4px 0;direction:ltr;text-align:left"><span style="color:#667">'+l+':</span> <b>'+v+'</b></div>'};
-  var h='<div class="card" style="padding:12px">'+r('Name','<span dir="auto">'+esc(p.name)+'</span>',21);
+  var h='<div class="card" id="phead" style="padding:12px;position:sticky;top:52px;z-index:4;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.10)">'+r('Name','<span dir="auto">'+esc(p.name)+'</span>',21);
   if(p.code)h+=r('Code','<span dir="auto">'+esc(p.code)+'</span>');
   h+=r('Age',esc(ageEn(p)||'-'));
   if(p.weight)h+=r('Weight',esc(p.weight)+' kg');
@@ -1965,14 +1969,19 @@ function patientHead(id){
   var hp=isSecUI()?[]:Android.photosFor('h:'+id);
   if(hp.length)h+='<div style="margin-top:6px;direction:ltr;text-align:left"><span style="color:#667">History photo:</span><div>'+thumbs(hp,false)+'</div></div>';
   h+='<button class="b s" style="margin-top:8px" onclick="go(function(){patientForm(\''+id+'\')})">Edit details</button>';
-  if(p.discharged){
-    h+='<div style="background:#fff4e5;border:2px solid #e0a000;border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:bold">تم تحويل المريض'+(p.disDate?' - '+esc(fdate(p.disDate)):'')+(p.disByName?' - '+esc(p.disByName):'')+'</div>';
-    h+='<button class="b s" style="margin-top:4px" onclick="reopenPatient(\''+sq(id)+'\')">إرجاع للمرضى الحاليين</button>';
-  } else {
-    h+='<button class="b s" style="margin-top:8px;background:#fdecea;color:#a93226;border:1px solid #e2a0a0" onclick="dischargePatient(\''+sq(id)+'\')">تحويل (خروج من قائمة المرضى)</button>';
-  }
   h+='</div>';
   return h;
+}
+function patTail(id){
+  var p=P(id);if(!p)return'';
+  var h='<div class="card">';
+  if(p.discharged){
+    h+='<div style="background:#fff4e5;border:2px solid #e0a000;border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:bold">Patient transferred out'+(p.disDate?' - '+esc(fdate(p.disDate)):'')+(p.disByName?' - '+esc(p.disByName):'')+'</div>';
+    h+='<button class="b s" style="margin-top:4px" onclick="reopenPatient(\''+sq(id)+'\')">Return to current patients</button>';
+  } else {
+    h+='<button class="b s" style="margin-top:8px;background:#fdecea;color:#a93226;border:1px solid #e2a0a0" onclick="dischargePatient(\''+sq(id)+'\')">Transfer (discharge from patient list)</button>';
+  }
+  return h+'</div>';
 }
 function patientTop(id){return patientHead(id)+'<div id="chk"></div>'+consCard(id)+'<div id="daysec"></div>'}
 function patientInit(id){
