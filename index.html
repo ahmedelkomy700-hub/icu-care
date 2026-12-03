@@ -1168,9 +1168,9 @@ function remHtml(pid){
   });
   var d=new Date(Date.now()+3600000);d.setMinutes(0,0,0);
   var dv=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':00';
-  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="rm_s" placeholder="Reminder subject" style="margin:0 0 6px"><input id="rm_t" type="datetime-local" value="'+dv+'" style="margin:0 0 6px"><button class="b big" onclick="remAdd(\''+q+'\')">+ Add reminder</button></div>';
+  h+='<div style="border-top:1px solid #dde;margin-top:10px;padding-top:8px"><input id="rm_s" placeholder="What to do (e.g. draw this lab test)" style="margin:0 0 6px"><input id="rm_t" type="datetime-local" value="'+dv+'" style="margin:0 0 6px"><button class="b big" onclick="remAdd(\''+q+'\')">+ Add reminder</button></div>';
   var pm=remPerm();
-  h+='<div class="muted" style="margin-top:8px;font-size:13px">Everyone sees the reminder. Only the doctor who set it gets the notification.</div>';
+  h+='<div class="muted" style="margin-top:8px;font-size:13px">Everyone sees the reminder. Only the doctor who set it gets the notification. The notification shows this text and the patient name.</div>';
   if(pm==='granted')h+='<div class="muted" style="font-size:13px">Notifications are on for this phone.</div>';
   else if(pm==='denied')h+='<div class="muted" style="font-size:13px;color:#b42318">Notifications are blocked for this site on this phone. Allow them in the browser site settings. Reminders still show as Due here.</div>';
   else h+='<button class="b s" style="margin-top:6px;width:100%" onclick="remAsk(\''+q+'\')">Turn on notifications on this phone</button>';
