@@ -49,7 +49,7 @@ pre{white-space:pre-wrap;font-family:inherit;margin:4px 0}
   <button id="cgBio" style="display:none;margin-top:12px;background:none;border:1px solid #fff;color:#fff;border-radius:10px;padding:10px 18px;font-size:16px">Sign in with biometrics</button>
   <div style="margin-top:18px;font-size:13px;color:#cfe9e9;max-width:320px">Data is saved online and only permitted accounts can see it</div>
 </div>
-<div id="cloudStatus" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);background:#0f6466;color:#fff;font-size:12px;padding:4px 10px;border-radius:999px;opacity:0;transition:opacity .3s;z-index:130;pointer-events:none"></div>
+<div id="cloudStatus" style="position:fixed;bottom:8px;left:8px;transform:none;max-width:70vw;background:#0f6466;color:#fff;font-size:11px;padding:3px 8px;border-radius:999px;opacity:0;transition:opacity .3s;z-index:130;pointer-events:none"></div>
 <header><button id="bk" onclick="goBack()" style="display:none">‹</button><h1 id="ttl">Pediatric ICU</h1></header>
 <main id="app"></main>
 <div id="lock" style="display:none;position:fixed;inset:0;background:#0f8b8d;color:#fff;z-index:99;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center">
@@ -2061,7 +2061,7 @@ function dEn(s){if(!s)return '';var a=s.split('-');return a[2]+'/'+a[1]+'/'+a[0]
 function patientHead(id){
   var p=P(id);if(!p)return '';
   var r=function(l,v,sz){return '<div style="font-size:'+(sz||17)+'px;margin:4px 0;direction:ltr;text-align:left"><span style="color:#667">'+l+':</span> <b>'+v+'</b></div>'};
-  var h='<div class="card" id="phead" style="padding:12px;position:sticky;top:52px;z-index:4;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.10)">'+r('Name','<span dir="auto">'+esc(p.name)+'</span>',21);
+  var h='<div class="card" id="phead" style="padding:12px;position:relative;z-index:1;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.10)">'+r('Name','<span dir="auto">'+esc(p.name)+'</span>',21);
   if(p.code)h+=r('Code','<span dir="auto">'+esc(p.code)+'</span>');
   h+=r('Age',esc(ageEn(p)||'-'));
   if(p.weight)h+=r('Weight',esc(p.weight)+' kg');
