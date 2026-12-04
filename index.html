@@ -108,6 +108,38 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function canDelPhoto(id) { var p = photos[id]; if (!p) return true; if (!myId()) return true; return isAdmin() || (p.owner_id || p.updated_by) === myId(); }
   function canDelVoice(v) { if (!v) return false; if (isAdmin()) return true; if (v.owner) return v.owner === myId(); return !!v.by && v.by === ((session && session.user && session.user.email) || ''); }
   window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '' } : null; };
+  /* ---------- sign-in log: owner sees who signed in, doctors cannot ---------- */
+  function deviceLabel(ua) {
+    ua = ua || '';
+    var os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Device';
+    var br = /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    var app = '';
+    try { app = ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone) ? ' (app)' : ''; } catch (e) {}
+    return os + ' - ' + br + app;
+  }
+  function logLogin(method) {
+    try {
+      if (!sb || !session || !session.user) return;
+      var ua = String(navigator.userAgent || '').slice(0, 300);
+      var scr = '';
+      try { scr = window.screen ? (screen.width + 'x' + screen.height) : ''; } catch (e2) {}
+      sb.from('login_events').insert({
+        clinic_id: (member && member.clinic_id) || null,
+        user_id: session.user.id,
+        email: session.user.email || '',
+        name: (member && member.display_name) || myName() || '',
+        method: method || 'password',
+        device: deviceLabel(ua),
+        ua: ua,
+        screen: scr
+      }).then(function (r) { if (r && r.error) warn('login log', r.error.message); }, function (e3) { warn('login log', e3 && e3.message); });
+    } catch (e) { warn('login log', e); }
+  }
+  window.clinicLogLogin = logLogin;
+  window.clinicLoginEvents = function (limit) {
+    if (!sb || !session) return Promise.reject(new Error('offline'));
+    return sb.from('login_events').select('created_at,name,email,method,device').order('created_at', { ascending: false }).limit(limit || 60);
+  };
   var flushing = false, refreshLater = false;
 
   function el(i) { return document.getElementById(i); }
@@ -139,6 +171,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       session = r.data.session;
       busy(false);
       await start();
+      logLogin('password');
     } catch (e) { busy(false); gate(true, 'Cannot sign in. Try again.'); }
   }
 
@@ -178,7 +211,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try {
       var r = await sb.auth.signInWithPasskey();
       if (r.error) { gate(true, 'Biometrics are not available on this device'); return; }
-      session = r.data.session; await start();
+      session = r.data.session; await start(); logLogin('passkey');
     } catch (e) { gate(true, 'Biometrics are not available on this device'); }
   }
 
@@ -1384,7 +1417,7 @@ function saveRem(){
 /* HOME */
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a></div>');
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a>'+(window.isAdmin&&window.isAdmin()?' &middot; <a href="#" onclick="go(signins);return false" style="color:#8aa0a1;font-size:13px">Sign-ins</a>':'')+'</div>');
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -1907,6 +1940,33 @@ function saveAppt(id){
 function delAppt(id){if(!confirm('Delete this appointment?'))return;db.appts=db.appts.filter(function(a){return a.id!==id});save();stack.pop();stack[stack.length-1]()}
 
 /* BACKUP */
+function siWhen(iso){
+  try{var d=new Date(iso);if(isNaN(d.getTime()))return String(iso||'');
+    var p=function(n){return (n<10?'0':'')+n};
+    return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());
+  }catch(e){return String(iso||'')}
+}
+function signins(){
+  if(!(window.isAdmin&&window.isAdmin())){alert('Only the clinic owner can see this.');return}
+  setT('Sign-ins',true);
+  R('<div class="card"><b>Recent sign-ins</b><div class="muted" style="margin:6px 0">Every time a doctor signs in. Newest first. Only you see this screen.</div><div id="sil"><div class="muted">Loading...</div></div></div>');
+  siLoad();
+}
+function siLoad(){
+  var box=$('sil');if(!box)return;
+  if(!window.clinicLoginEvents){box.innerHTML='<div class="muted">Sign-ins need a connection.</div>';return}
+  window.clinicLoginEvents(60).then(function(r){
+    var e=$('sil');if(!e)return;
+    if(r&&r.error){e.innerHTML='<div class="muted">Could not load sign-ins. '+esc(r.error.message||'')+'</div>';return}
+    var rows=(r&&r.data)?r.data:[];
+    if(!rows.length){e.innerHTML='<div class="muted">No sign-ins recorded yet.</div>';return}
+    var h='';
+    rows.forEach(function(x){
+      h+='<div style="padding:9px 0;border-bottom:1px solid #e6eeee"><div class="row"><b>'+esc(x.name||x.email||'?')+'</b><span class="muted">'+esc(siWhen(x.created_at))+'</span></div><div class="muted">'+esc(x.device||'')+(x.method&&x.method!=='password'?' - '+esc(x.method):'')+'</div></div>';
+    });
+    e.innerHTML=h;
+  },function(){var e=$('sil');if(e)e.innerHTML='<div class="muted">Could not load sign-ins.</div>'});
+}
 function backup(){
   setT('Backup',true);
   R(dayRemCard()+'<div class="card"><b>Install on a phone</b><div class="muted" style="margin:6px 0">Android with Chrome: open this link in Chrome, tap the three dots and choose <b>Add to Home screen</b>, or tap <b>Install app</b> if it appears.</div><div class="muted" style="margin:6px 0">iPhone with Safari: open the link in Safari, tap Share, then <b>Add to Home Screen</b>.</div><div class="muted">After that open it once from the home screen so it runs full screen.</div></div>'+'<div class="card"><b>Storage</b>'+storLine()+'</div>'+
