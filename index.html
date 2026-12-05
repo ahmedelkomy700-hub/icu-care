@@ -2161,7 +2161,7 @@ function vRender(){
   if(window.noVoice&&window.noVoice()){b.innerHTML='';return}
   var l=db.voices.filter(function(v){return v.pid===dayCur.pid&&v.date===dayCur.d}).sort(function(a,c){return a.t-c.t}),h='';
   l.forEach(function(v){
-    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(dispName(v.by,v.byName)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
+    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(dispName(v.by,v.byName)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button> <button class="b s" style="padding:8px 12px" onclick="vShare(\''+v.id+'\')">Share</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
   });
   if(!l.length)h='<div class="muted" style="margin:6px 0">No recordings</div>';
   if(l.length>1&&l.every(canVoice))h+='<button class="b s" style="margin:6px 0" onclick="vDelDay()">Delete all recordings from today ('+l.length+')</button>';
@@ -2247,6 +2247,28 @@ async function vPlay(id){
   var u=await Android.voiceUrl(v.path);
   if(!u){box.innerHTML='<div class="muted">Cannot load the recording</div>';return}
   box.innerHTML='<audio controls playsinline preload="auto" src="'+u+'" style="width:100%;margin-top:6px"></audio><div class="muted"><a href="'+u+'" target="_blank">If it does not play, open it here</a></div>';
+}
+async function vShare(id){
+  var v=db.voices.find(function(x){return x.id===id});if(!v)return;
+  var u=await Android.voiceUrl(v.path);
+  if(!u){alert('Cannot load the recording to share. Check the network.');return}
+  var ext=(String(v.path||'').split('.').pop()||'m4a'),mime=v.mime||'audio/mp4';
+  var nm='ICU-voice-'+String(v.date||'')+'-'+String(hhmm(v.t)).replace(':','')+'.'+ext;
+  try{
+    var r=await fetch(u);
+    if(!r.ok)throw new Error('http '+r.status);
+    var b=await r.blob(),f=null;
+    try{f=new File([b],nm,{type:mime})}catch(e1){f=null}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+      await navigator.share({files:[f],title:'Voice note',text:'ICU voice note '+String(v.date||'')});
+      return;
+    }
+    var o=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=o;a.download=nm;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){try{URL.revokeObjectURL(o)}catch(e2){}},30000);
+    return;
+  }catch(e){}
+  try{window.open(u,'_blank')}catch(e3){}
 }
 function vDel(id){
   if(!confirm('Delete this recording?'))return;
