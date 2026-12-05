@@ -2259,9 +2259,11 @@ async function vShare(id){
     if(!r.ok)throw new Error('http '+r.status);
     var b=await r.blob(),f=null;
     try{f=new File([b],nm,{type:mime})}catch(e1){f=null}
-    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
-      await navigator.share({files:[f],title:'Voice note',text:'ICU voice note '+String(v.date||'')});
-      return;
+    if(f&&navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})){
+      try{
+        await navigator.share({files:[f],title:'Voice note',text:'ICU voice note '+String(v.date||'')});
+        return;
+      }catch(sh){ if(sh&&sh.name==='AbortError')return; }
     }
     var o=URL.createObjectURL(b),a=document.createElement('a');
     a.href=o;a.download=nm;document.body.appendChild(a);a.click();a.remove();
