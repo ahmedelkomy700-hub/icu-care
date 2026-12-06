@@ -1595,11 +1595,13 @@ function histRm(){
   Android.photosFor('h:'+histPid).forEach(function(i){Android.del(i)});histBox();
 }
 function patientForm(id){
+  window.__dupOk=false;window.__dupEdit=!!id;window.__dupM=[];
   var p=id?P(id):{name:'',ageMonths:'',history:'',allergy:'',code:'',admDate:'',weight:'',dx:''};
   histPid=id||uid();
   var ag=ageParts(p);
   setT(id?'Edit patient':'New patient',true);
-  R('<div class="card"><label>Name *</label><input id="f_name" value="'+esc(p.name)+'">'+
+  R('<div class="card"><label>Name *</label><input id="f_name" value="'+esc(p.name)+'" autocomplete="off" oninput="dupCheck()">'+
+   '<div id="f_dup"></div>'+
    '<label>Code</label><input id="f_code" value="'+esc(p.code)+'">'+
    '<label>Age</label><div class="row" style="gap:8px"><div style="flex:1"><input type="number" min="0" inputmode="numeric" id="f_ay" placeholder="Years" value="'+esc(ag.y)+'"></div><div style="flex:1"><input type="number" min="0" max="11" inputmode="numeric" id="f_amo" placeholder="Months (optional)" value="'+esc(ag.m)+'"></div></div>'+
    '<label>Weight (kg)</label><input type="number" step="0.1" min="0" inputmode="decimal" id="f_wt" value="'+esc(p.weight)+'">'+
@@ -1612,9 +1614,82 @@ function patientForm(id){
    (id?'<button class="b big d" onclick="delPatient(\''+id+'\')">Delete patient and all their file</button>':'')+'</div>');
   histBox();
 }
+/* ---- duplicate patient guard: the same child must not get a second file ---- */
+function normName(s){
+  s=String(s||'').toLowerCase();
+  s=s.replace(/[\u064B-\u0652\u0670\u0640]/g,'');
+  s=s.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ة/g,'ه');
+  s=s.replace(/[^0-9a-z\u0600-\u06FF]+/g,' ');
+  return s.replace(/\s+/g,' ').trim();
+}
+function dupMatches(name){
+  var q=normName(name);if(q.length<3)return[];
+  var qt=q.split(' ');
+  var out=[];
+  db.patients.forEach(function(p){
+    if(!p||p.id===histPid)return;
+    var n=normName(p.name);if(!n)return;
+    if(n===q){out.push(p);return}
+    var nt=n.split(' ');
+    var shared=qt.filter(function(t){return nt.indexOf(t)>-1}).length;
+    if(shared<2)return;
+    var qInN=qt.every(function(t){return nt.indexOf(t)>-1});
+    var nInQ=nt.every(function(t){return qt.indexOf(t)>-1});
+    if(qInN||nInQ)out.push(p);
+  });
+  out.sort(function(a,b){return a.name<b.name?-1:1});
+  return out;
+}
+function dupShow(m){
+  window.__dupM=m||[];
+  dupCheck();
+  var e=$('f_dup');
+  if(e){
+    try{e.scrollIntoView({behavior:'smooth',block:'center'})}catch(err){}
+    e.style.transition='box-shadow .3s';e.style.boxShadow='0 0 0 4px #c0392b55';
+    setTimeout(function(){e.style.boxShadow=''},1400);
+  }
+}
+function dupCheck(){
+  var e=$('f_dup');if(!e)return;
+  if(window.__dupEdit){e.innerHTML='';return}
+  var m=dupMatches($('f_name')?$('f_name').value:'');
+  window.__dupM=m;
+  if(!m.length){e.innerHTML='';return}
+  var h='<div style="border:2px solid #c0392b;border-radius:10px;padding:10px;background:#fff6f5;margin:0 0 6px">'+
+    '<b style="color:#c0392b;font-size:17px">This patient already exists.</b>'+
+    '<div class="muted" style="margin:4px 0 8px">A file with this name is already open in the list:</div>';
+  m.forEach(function(p){
+    var bits=[];
+    if(p.code)bits.push('Code '+esc(p.code));
+    if(ageOf(p))bits.push(esc(ageOf(p)));
+    if(p.weight)bits.push(esc(p.weight)+' kg');
+    if(p.admDate)bits.push('Admitted '+esc(dText(p.admDate)));
+    bits.push(p.discharged?'Archive':'Current');
+    h+='<div style="background:#fff;border-radius:9px;padding:10px;margin:0 0 8px">'+
+       '<div class="row"><b>'+esc(p.name)+'</b></div>'+
+       '<div class="muted">'+bits.join(' &middot; ')+'</div>'+
+       (p.dx?'<div style="margin-top:4px">'+esc(String(p.dx).slice(0,140))+'</div>':'')+
+       '<button class="b" style="width:100%;margin-top:8px" onclick="dupOpen(\''+p.id+'\')">Open this patient</button></div>';
+  });
+  h+='<div style="margin:6px 0 4px;font-weight:bold">Do you want to register a new patient?</div>'+
+     '<div class="muted" style="margin-bottom:6px">Only if this is a different child with the same name.</div>'+
+     '<button class="b s" style="width:100%" onclick="dupAnyway()">Register a new patient anyway</button></div>';
+  e.innerHTML=h;
+}
+function dupOpen(id){
+  if(!confirm('Open the existing patient file? What you typed here will not be saved.'))return;
+  if(stack.length>1)stack.pop();
+  go(function(){patient(id)});
+}
+function dupAnyway(){
+  window.__dupOk=true;
+  savePatient('');
+}
 function histTarget(){window.curPhPatientId=histPid;window.curPhVisitId='h:'+histPid}
 function savePatient(id){
   var n=$('f_name').value.trim();if(!n){alert('Enter the patient name');return}
+  if(!id&&!window.__dupOk){var dm=dupMatches(n);if(dm.length){dupShow(dm);return}}
   var y=$('f_ay').value.trim(),mo=$('f_amo').value.trim();
   var tm=(y===''&&mo==='')?'':String((+y||0)*12+(+mo||0));
   var o={name:n,code:$('f_code').value.trim(),ageY:y,ageM:mo,ageMonths:tm,dob:'',weight:$('f_wt').value.trim(),allergy:$('f_al').value.trim(),dx:$('f_dx').value.trim(),admDate:dVal($('f_adm')),history:$('f_h').value};
