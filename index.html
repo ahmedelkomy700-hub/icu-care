@@ -79,7 +79,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var CFG = window.CLINIC_CLOUD || { url: '', anonKey: '', passkeys: false };
   var ENT = ['patients', 'visits', 'appts', 'vsched', 'drugs', 'dayrecs', 'tasks', 'voices'];
   var K_APP = 'icu_v1', K_SNAP = 'icu_snap_v1', K_OUT = 'icu_outbox_v1',
-      K_PULL = 'icu_pull_v1', K_PIN = 'icu_pin_v1', K_BIO = 'icu_bio_v1',
+      K_PULL = 'icu_pull_v1', K_DEAD = 'icu_dead_v1', K_PIN = 'icu_pin_v1', K_BIO = 'icu_bio_v1',
       K_ROLE = 'icu_role_v1', K_MEM = 'icu_member_v1',
       K_CRED = 'icu_cred_v1', K_TRIES = 'icu_pin_tries_v1', K_BLOCK = 'icu_pin_block_v1';
   var K_PARK = 'icu_parked_v1';
@@ -107,6 +107,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function noVoice() { return !!(member && member.access_level === 'no_voice'); }
   function canDelPhoto(id) { var p = photos[id]; if (!p) return true; if (!myId()) return true; return isAdmin() || (p.owner_id || p.updated_by) === myId(); }
   function canDelVoice(v) { if (!v) return false; if (isAdmin()) return true; if (v.owner) return v.owner === myId(); return !!v.by && v.by === ((session && session.user && session.user.email) || ''); }
+  window.isDeadRow = function (t, id) { return isDead(t, id); };
   window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '' } : null; };
   /* ---------- sign-in log: owner sees who signed in, doctors cannot ---------- */
   function deviceLabel(ua) {
@@ -216,16 +217,37 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   /* ---------- data ---------- */
+  /* rows the server has deleted, remembered on this device so a stale local copy can never come back */
+  function deadMap() { return lsGet(K_DEAD, {}) || {}; }
+  function isDead(table, id) { return !!deadMap()[table + '|' + id]; }
+  function markDead(table, id) {
+    var m = deadMap(); m[table + '|' + id] = 1; lsSet(K_DEAD, m);
+    var ops = lsGet(K_OUT, []) || [];
+    var keep = ops.filter(function (o) { return !(o.e === table && o.id === id); });
+    if (keep.length !== ops.length) lsSet(K_OUT, keep);
+  }
   function mergeRows(table, rows) {
     var d = db(); if (!d) return false;
     if (!d[table]) d[table] = [];
     var byId = {}; d[table].forEach(function (r, i) { byId[r.id] = i; });
     var changed = false;
     var pendIds = {}; lsGet(K_OUT, []).forEach(function (o) { if (o.e === table) pendIds[o.id] = 1; });
+    var dead = deadMap();
     (rows || []).forEach(function (row) {
+      if (row.deleted) { /* a server delete wins over anything local, including our own pending edit */
+        markDead(table, row.id);
+        dead[table + '|' + row.id] = 1;
+        var j = byId[row.id];
+        if (j !== undefined) { d[table].splice(j, 1); changed = true; }
+        return;
+      }
+      if (dead[table + '|' + row.id]) { /* already deleted on the server: never bring it back */
+        var k = byId[row.id];
+        if (k !== undefined) { d[table].splice(k, 1); changed = true; }
+        return;
+      }
       if (pendIds[row.id]) return; /* our own newer edit is still waiting to upload: do not overwrite it with an older server copy */
       var i = byId[row.id];
-      if (row.deleted) { if (i !== undefined) { d[table].splice(i, 1); changed = true; } return; }
       if (i === undefined) { d[table].push(row.data); changed = true; }
       else { d[table][i] = row.data; changed = true; }
     });
@@ -271,6 +293,40 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return total;
   }
 
+  /* Full patient list from the server, deleted rows included. Anything deleted there is
+     removed on this device and remembered, and any local patient the server no longer
+     has is dropped, so a stale phone copy can never show a second file. */
+  async function reconcilePatients() {
+    if (!sb || !session) return false;
+    var r = await sb.from('patients').select('id,data,updated_at,deleted').limit(2000);
+    if (r.error) { warn('reconcile patients', r.error.message); return false; }
+    var rows = r.data || [];
+    var d = db(); if (!d) return false;
+    var live = {}, dead = deadMap(), changed = false;
+    rows.forEach(function (row) {
+      if (row.deleted) { dead['patients|' + row.id] = 1; }
+      else live[row.id] = 1;
+    });
+    lsSet(K_DEAD, dead);
+    if (rows.length >= 1000) return false;
+    if (!localStorage.getItem('icu_migrated_v1')) return false; /* let the old-data upload prompt run first */
+    var pendingUp = {}; (lsGet(K_OUT, []) || []).forEach(function (o) { if (o.e === 'patients' && o.t === 'up') pendingUp[o.id] = 1; });
+    var keep = [], dropped = [];
+    (d.patients || []).forEach(function (pt) {
+      if (live[pt.id] || pendingUp[pt.id]) keep.push(pt); else { dropped.push(pt.id); changed = true; }
+    });
+    if (changed) {
+      d.patients = keep;
+      var ops = lsGet(K_OUT, []) || [];
+      var rest = ops.filter(function (o) { return !(o.e === 'patients' && dropped.indexOf(o.id) > -1); });
+      if (rest.length !== ops.length) lsSet(K_OUT, rest);
+      persist();
+      warn('reconcile dropped ' + dropped.length + ' stale patient(s)');
+      try { refreshUI(); } catch (e) {}
+    }
+    return true;
+  }
+
   /* ---------- diff + outbox ---------- */
   function num(v) {
     if (v === '' || v === null || v === undefined) return null;
@@ -304,11 +360,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     ents().forEach(function (e) {
       var s = snap[e] || {}, c = cur[e] || {};
       Object.keys(c).forEach(function (id) {
+        if (isDead(e, id)) return; /* the server deleted this row: never upload it again */
         if (s[id] !== c[id]) put({ t: 'up', e: e, id: id, data: JSON.parse(c[id]) });
       });
       Object.keys(s).forEach(function (id) {
         if (!(id in c)) ops = ops.filter(function (o) { return !(o.t === 'up' && o.e === e && o.id === id); });
-        if (!(id in c)) put({ t: 'del', e: e, id: id });
+        if (!(id in c) && !isDead(e, id)) put({ t: 'del', e: e, id: id });
       });
     });
     var sm = snap._money || {}, cm = cur._money || {};
@@ -756,6 +813,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       online = false; warn('offline', e && e.message);
       setStatus('Offline - data syncs when the connection returns');
     }
+    if (online) { try { await reconcilePatients(); } catch (e) { warn('reconcile', e && e.message); } }
     /* first login on a device that still has the old app's data */
     var localN = ((db().patients || []).length) + ((db().visits || []).length);
     var pending = lsGet(K_OUT, []).length;
@@ -775,6 +833,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       persist();
     }
     if (online) { subscribe(); flush(); }
+    if (!window.__reconHooked) {
+      window.__reconHooked = true;
+      var reconKick = function () { if (!window.__cloudAuthed) return; try { reconcilePatients().catch(function () {}); } catch (e) {} };
+      try {
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) reconKick(); });
+        window.addEventListener('focus', reconKick);
+        setInterval(function () { if (!document.hidden) reconKick(); }, 120000);
+      } catch (e) {}
+    }
     gate(false);
     addSignOutBtn();
     window.__cloudAuthed = true;
@@ -1549,10 +1616,17 @@ function patients(){
   archBar();plist();
 }
 var archView=false;
+function hasAllergy(p){
+  var a=String((p&&p.allergy)||'').trim();if(!a)return false;
+  var n=a.toLowerCase().replace(/[.!\s]+$/,'').trim();
+  if(/^(no|none|no allergy|no allergies|n\/a|na|nil|negative|neg|nkda|no known|no known allergy|لا|لا يوجد|مفيش|لا شيء)$/.test(n))return false;
+  return true;
+}
 function plist(){
   if(!$('q')||!$('pl'))return;
   var q=($('q').value||'').trim();
   var l=db.patients.filter(function(p){
+    if(window.isDeadRow&&window.isDeadRow('patients',p.id))return false;
     if(!!p.discharged!==archView)return false;
     return !q||(p.name||'').indexOf(q)>-1;
   }).sort(function(a,b){
@@ -1560,7 +1634,7 @@ function plist(){
     return a.name<b.name?-1:1;
   });
   var h='';
-  l.forEach(function(p){h+='<div class="card" onclick="go(function(){patient(\''+p.id+'\')})"><div class="row"><b>'+esc(p.name)+'</b><span class="muted">'+esc(ageOf(p))+'</span></div>'+(archView&&p.disDate?'<div class="muted">Transferred: '+esc(fdate(p.disDate))+(p.disByName?' - '+esc(p.disByName):'')+'</div>':'')+(p.allergy?'<div style="color:#c0392b;font-weight:bold">⚠️ Allergy: '+esc(p.allergy)+'</div>':'')+'</div>'});
+  l.forEach(function(p){h+='<div class="card" onclick="go(function(){patient(\''+p.id+'\')})"><div class="row"><b>'+esc(p.name)+'</b><span class="muted">'+esc(ageOf(p))+'</span></div>'+(archView&&p.disDate?'<div class="muted">Transferred: '+esc(fdate(p.disDate))+(p.disByName?' - '+esc(p.disByName):'')+'</div>':'')+(hasAllergy(p)?'<div style="color:#c0392b;font-weight:bold">⚠️ Allergy: '+esc(p.allergy)+'</div>':'')+'</div>'});
   if(!l.length)h='<div class="card muted">'+(archView?'No patients in the archive':'No patients'+(q?' with this name':' yet. Tap + New patient'))+'</div>';
   $('pl').innerHTML=h;
 }
@@ -1628,6 +1702,7 @@ function dupMatches(name){
   var out=[];
   db.patients.forEach(function(p){
     if(!p||p.id===histPid)return;
+    if(window.isDeadRow&&window.isDeadRow('patients',p.id))return;
     var n=normName(p.name);if(!n)return;
     if(n===q){out.push(p);return}
     var nt=n.split(' ');
@@ -2200,7 +2275,7 @@ function patientHead(id){
   if(p.code)h+=r('Code','<span dir="auto">'+esc(p.code)+'</span>');
   h+=r('Age',esc(ageEn(p)||'-'));
   if(p.weight)h+=r('Weight',esc(p.weight)+' kg');
-  if(p.allergy)h+='<div style="background:#fdecea;border:2px solid #c0392b;color:#a93226;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:bold;font-size:18px;direction:ltr;text-align:left">⚠️ Allergy: <span dir="auto">'+esc(p.allergy)+'</span></div>';
+  if(hasAllergy(p))h+='<div style="background:#fdecea;border:2px solid #c0392b;color:#a93226;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:bold;font-size:18px;direction:ltr;text-align:left">⚠️ Allergy: <span dir="auto">'+esc(p.allergy)+'</span></div>';
   if(p.dx)h+=r('Diagnosis','<span dir="auto">'+esc(p.dx)+'</span>');
   if(p.admDate)h+=r('Admission date',esc(dEn(p.admDate)));
   if(p.history)h+='<div style="margin:4px 0;font-size:16px;direction:ltr;text-align:left"><span style="color:#667">Notes:</span><pre dir="auto" style="margin:4px 0">'+esc(p.history)+'</pre></div>';
