@@ -83,6 +83,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       K_ROLE = 'icu_role_v1', K_MEM = 'icu_member_v1',
       K_CRED = 'icu_cred_v1', K_TRIES = 'icu_pin_tries_v1', K_BLOCK = 'icu_pin_block_v1';
   var K_PARK = 'icu_parked_v1';
+  /* live patient list as the server has it, patients created on this device, rows that must never be shown */
+  var K_LIVE = 'icu_live_pat_v1', K_MYNEW = 'icu_mynew_pat_v1', K_HIDE = 'icu_hide_pat_v1';
   var sb = null, session = null, member = null;
   var SEC_ENT = ['appts', 'patients'];
   function isSec() { return !!(member && member.role === 'secretary'); }
@@ -107,7 +109,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function noVoice() { return !!(member && member.access_level === 'no_voice'); }
   function canDelPhoto(id) { var p = photos[id]; if (!p) return true; if (!myId()) return true; return isAdmin() || (p.owner_id || p.updated_by) === myId(); }
   function canDelVoice(v) { if (!v) return false; if (isAdmin()) return true; if (v.owner) return v.owner === myId(); return !!v.by && v.by === ((session && session.user && session.user.email) || ''); }
-  window.isDeadRow = function (t, id) { return isDead(t, id); };
+  window.isDeadRow = function (t, id) { return t === 'patients' ? !patVisible(id) : isDead(t, id); };
+  window.clinicPatVisible = patVisible;
   window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '' } : null; };
   /* ---------- sign-in log: owner sees who signed in, doctors cannot ---------- */
   function deviceLabel(ua) {
@@ -226,6 +229,59 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var keep = ops.filter(function (o) { return !(o.e === table && o.id === id); });
     if (keep.length !== ops.length) lsSet(K_OUT, keep);
   }
+  function livePat() { return lsGet(K_LIVE, null); }
+  function myNew() { return lsGet(K_MYNEW, {}) || {}; }
+  function markMyNew(id) { var m = myNew(); m[id] = 1; lsSet(K_MYNEW, m); }
+  window.clinicMarkMyNew = markMyNew;
+  /* A patient row may only be shown or uploaded when the server has it live, or when it was
+     created on this device and has not reached the server yet. Anything else is a leftover
+     copy: it never shows in the list and it is never sent back to the server. */
+  function patVisible(id) {
+    if (isDead('patients', id)) return false;
+    if ((lsGet(K_HIDE, {}) || {})[id]) return false;
+    var L = livePat(); if (!L) return true;          /* never synced yet: show what is on the device */
+    return !!L[id] || !!myNew()[id];
+  }
+  function patNorm(s) {
+    s = String(s || '').toLowerCase();
+    s = s.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+    s = s.replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A').replace(/\u0629/g, '\u0647');
+    s = s.replace(/[^0-9a-z\u0600-\u06FF]+/g, ' ');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+  function patClin(p) {
+    var n = 0;
+    ['chart', 'cultures', 'reminders', 'noteLog', 'labSheet'].forEach(function (k) { n += ((p && p[k]) || []).length; });
+    return n;
+  }
+  /* the same child must never appear twice on this device, whatever the ids are */
+  function collapsePatientDupes() {
+    var d = db(); if (!d || !d.patients) return 0;
+    var L = livePat() || {}, hidden = lsGet(K_HIDE, {}) || {};
+    var keep = [], seenId = {}, seenKey = {}, removed = 0;
+    (d.patients || []).forEach(function (p) {
+      if (!p || !p.id) { removed++; return; }
+      if (seenId[p.id]) { removed++; return; }                       /* same id twice: keep the first */
+      seenId[p.id] = 1;
+      var key = patNorm(p.name) + '|' + (p.admDate || '') + '|' + (p.ageMonths == null ? '' : p.ageMonths);
+      var first = seenKey[key];
+      if (first) {                                                   /* the same child twice */
+        var keepFirst = L[first.id] && !L[p.id] ? true : (!L[first.id] && !L[p.id] ? patClin(first) >= patClin(p) : false);
+        var lose = keepFirst ? p : first;
+        if (!keepFirst) keep[keep.indexOf(first)] = p;
+        if (L[lose.id]) { /* both live on the server: leave the server alone, just do not show the loser */ }
+        else if (patClin(lose) > 0) hidden[lose.id] = 1;              /* keeps its data, never shown, never uploaded */
+        else markDead('patients', lose.id);
+        removed++;
+        return;
+      }
+      seenKey[key] = p;
+      keep.push(p);
+    });
+    if (removed) { d.patients = keep; lsSet(K_HIDE, hidden); persist(); warn('collapsed ' + removed + ' duplicate patient row(s)'); }
+    return removed;
+  }
+  window.clinicCollapseDupes = collapsePatientDupes;
   function mergeRows(table, rows) {
     var d = db(); if (!d) return false;
     if (!d[table]) d[table] = [];
@@ -233,10 +289,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var changed = false;
     var pendIds = {}; lsGet(K_OUT, []).forEach(function (o) { if (o.e === table) pendIds[o.id] = 1; });
     var dead = deadMap();
+    var liveMap = (table === 'patients') ? (livePat() || {}) : null, liveDirty = false;
     (rows || []).forEach(function (row) {
       if (row.deleted) { /* a server delete wins over anything local, including our own pending edit */
         markDead(table, row.id);
         dead[table + '|' + row.id] = 1;
+        if (liveMap && liveMap[row.id]) { delete liveMap[row.id]; liveDirty = true; }
         var j = byId[row.id];
         if (j !== undefined) { d[table].splice(j, 1); changed = true; }
         return;
@@ -246,11 +304,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (k !== undefined) { d[table].splice(k, 1); changed = true; }
         return;
       }
+      if (liveMap && !liveMap[row.id]) { liveMap[row.id] = 1; liveDirty = true; }
       if (pendIds[row.id]) return; /* our own newer edit is still waiting to upload: do not overwrite it with an older server copy */
       var i = byId[row.id];
       if (i === undefined) { d[table].push(row.data); changed = true; }
       else { d[table][i] = row.data; changed = true; }
     });
+    if (liveDirty) lsSet(K_LIVE, liveMap);
     return changed;
   }
   function applyMoney(rows) {
@@ -301,6 +361,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var r = await sb.from('patients').select('id,data,updated_at,deleted').limit(2000);
     if (r.error) { warn('reconcile patients', r.error.message); return false; }
     var rows = r.data || [];
+    if (rows.length >= 1000) return false; /* too many rows for a full list: do not guess */
     var d = db(); if (!d) return false;
     var live = {}, deadIds = {}, dead = deadMap(), changed = false;
     rows.forEach(function (row) {
@@ -308,13 +369,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       else live[row.id] = 1;
     });
     lsSet(K_DEAD, dead);
-    if (rows.length >= 1000) return false;
-    if (!localStorage.getItem('icu_migrated_v1')) return false; /* let the old-data upload prompt run first */
-    var pendingUp = {}; (lsGet(K_OUT, []) || []).forEach(function (o) { if (o.e === 'patients' && o.t === 'up') pendingUp[o.id] = 1; });
+    lsSet(K_LIVE, live);                       /* the server's live list: the only patients this device may show or send */
+    var mine = myNew(), mineDirty = false;
+    Object.keys(mine).forEach(function (id) { if (live[id]) { delete mine[id]; mineDirty = true; } });
+    if (mineDirty) lsSet(K_MYNEW, mine);
     var keep = [], dropped = [];
     (d.patients || []).forEach(function (pt) {
-      if (deadIds[pt.id]) { dropped.push(pt.id); changed = true; return; } /* deleted on the server: always drop */
-      if (live[pt.id] || pendingUp[pt.id]) keep.push(pt); else { dropped.push(pt.id); changed = true; }
+      if (!pt || !pt.id) { changed = true; return; }
+      if (deadIds[pt.id]) { dropped.push(pt.id); changed = true; return; }   /* deleted on the server: always drop */
+      if (live[pt.id] || mine[pt.id]) keep.push(pt);                          /* live there, or made here and not sent yet */
+      else { dropped.push(pt.id); changed = true; }                           /* a leftover copy: drop it, queued edit or not */
     });
     if (changed) {
       d.patients = keep;
@@ -322,9 +386,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var rest = ops.filter(function (o) { return !(o.e === 'patients' && dropped.indexOf(o.id) > -1); });
       if (rest.length !== ops.length) lsSet(K_OUT, rest);
       persist();
-      warn('reconcile dropped ' + dropped.length + ' stale patient(s)');
-      try { refreshUI(); } catch (e) {}
+      warn('reconcile dropped ' + dropped.length + ' leftover patient row(s)');
     }
+    if (collapsePatientDupes()) changed = true;
+    if (changed) { try { refreshUI(); } catch (e) {} }
     return true;
   }
 
@@ -362,6 +427,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var s = snap[e] || {}, c = cur[e] || {};
       Object.keys(c).forEach(function (id) {
         if (isDead(e, id)) return; /* the server deleted this row: never upload it again */
+        if (e === 'patients' && !patVisible(id)) return; /* not in the server's live list: never send it */
         if (s[id] !== c[id]) put({ t: 'up', e: e, id: id, data: JSON.parse(c[id]) });
       });
       Object.keys(s).forEach(function (id) {
@@ -414,6 +480,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           continue;
         }
         if (o.t === 'up' && isDead(o.e, o.id)) { mark(o); continue; } /* server deleted it: never upload it back */
+        if (o.t === 'up' && o.e === 'patients' && !patVisible(o.id)) { mark(o); continue; } /* not live on the server: never send it */
         if (o.t === 'del') { if (isDead(o.e, o.id)) { mark(o); continue; } delOps.push(o); continue; }
         (byEnt[o.e] = byEnt[o.e] || []).push(o);
       }
@@ -816,6 +883,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       setStatus('Offline - data syncs when the connection returns');
     }
     if (online) { try { await reconcilePatients(); } catch (e) { warn('reconcile', e && e.message); } }
+    try { if (collapsePatientDupes()) { try { refreshUI(); } catch (e2) {} } } catch (e) { warn('collapse', e && e.message); }
     /* first login on a device that still has the old app's data */
     var localN = ((db().patients || []).length) + ((db().visits || []).length);
     var pending = lsGet(K_OUT, []).length;
@@ -1642,8 +1710,9 @@ function plist(){
 }
 function archBar(){
   var e=$('arb');if(!e)return;
-  var n=db.patients.filter(function(p){return !!p.discharged}).length;
-  var a=db.patients.filter(function(p){return !p.discharged}).length;
+  var vis=function(p){return !(window.isDeadRow&&window.isDeadRow('patients',p.id))};
+  var n=db.patients.filter(function(p){return vis(p)&&!!p.discharged}).length;
+  var a=db.patients.filter(function(p){return vis(p)&&!p.discharged}).length;
   e.innerHTML='<div class="row" style="gap:8px;margin:0 0 8px">'+
     '<button class="b s" style="flex:1;'+(archView?'opacity:.5':'')+'" onclick="archToggle(0)">Current patients ('+a+')</button>'+
     '<button class="b s" style="flex:1;'+(archView?'':'opacity:.5')+'" onclick="archToggle(1)">Archive ('+n+')</button></div>'+
@@ -1770,7 +1839,7 @@ function savePatient(id){
   var y=$('f_ay').value.trim(),mo=$('f_amo').value.trim();
   var tm=(y===''&&mo==='')?'':String((+y||0)*12+(+mo||0));
   var o={name:n,code:$('f_code').value.trim(),ageY:y,ageM:mo,ageMonths:tm,dob:'',weight:$('f_wt').value.trim(),allergy:$('f_al').value.trim(),dx:$('f_dx').value.trim(),admDate:dVal($('f_adm')),history:$('f_h').value};
-  if(id){Object.assign(P(id),o)}else{o.id=histPid;o.created=today();db.patients.push(o);id=o.id}
+  if(id){Object.assign(P(id),o)}else{o.id=histPid;o.created=today();db.patients.push(o);id=o.id;try{if(window.clinicMarkMyNew)window.clinicMarkMyNew(o.id)}catch(e){}}
   save();stack.pop();
   go(function(){patient(id)});
 }
@@ -2479,5 +2548,31 @@ function bioBanner(){
 
 stack=[home];home();
 </script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+<script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
+window.CLINIC_BUILD='v48';
+(function(){
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
+        try{reg.update()}catch(e){}
+        reg.addEventListener('updatefound',function(){try{reg.installing&&(reg.installing.onstatechange=function(){if(reg.installing.state==='installed'&&navigator.serviceWorker.controller){if(!sessionStorage.getItem('icu_reload_v48')){sessionStorage.setItem('icu_reload_v48','1');location.reload()}}})}catch(e){}});
+      }).catch(function(){});
+      navigator.serviceWorker.addEventListener('controllerchange',function(){
+        if(!sessionStorage.getItem('icu_reload_v48')){sessionStorage.setItem('icu_reload_v48','1');location.reload()}
+      });
+    });
+  }
+  /* and a straight check of the live file, for a phone whose cache never updates by itself */
+  window.addEventListener('load',function(){
+    if(sessionStorage.getItem('icu_build_checked'))return;
+    sessionStorage.setItem('icu_build_checked','1');
+    setTimeout(function(){
+      fetch('./index.html?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+        var m=/CLINIC_BUILD='([^']+)'/.exec(t||'');
+        if(m&&m[1]&&m[1]!==window.CLINIC_BUILD){if(caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})}).then(function(){location.reload()})}else location.reload()}
+      }).catch(function(){});
+    },1500);
+  });
+})();
+</script>
 <!-- web build 3 --></body></html>
