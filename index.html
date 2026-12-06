@@ -302,9 +302,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (r.error) { warn('reconcile patients', r.error.message); return false; }
     var rows = r.data || [];
     var d = db(); if (!d) return false;
-    var live = {}, dead = deadMap(), changed = false;
+    var live = {}, deadIds = {}, dead = deadMap(), changed = false;
     rows.forEach(function (row) {
-      if (row.deleted) { dead['patients|' + row.id] = 1; }
+      if (row.deleted) { dead['patients|' + row.id] = 1; deadIds[row.id] = 1; }
       else live[row.id] = 1;
     });
     lsSet(K_DEAD, dead);
@@ -313,6 +313,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var pendingUp = {}; (lsGet(K_OUT, []) || []).forEach(function (o) { if (o.e === 'patients' && o.t === 'up') pendingUp[o.id] = 1; });
     var keep = [], dropped = [];
     (d.patients || []).forEach(function (pt) {
+      if (deadIds[pt.id]) { dropped.push(pt.id); changed = true; return; } /* deleted on the server: always drop */
       if (live[pt.id] || pendingUp[pt.id]) keep.push(pt); else { dropped.push(pt.id); changed = true; }
     });
     if (changed) {
@@ -412,7 +413,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           } else { mark(o); }
           continue;
         }
-        if (o.t === 'del') { delOps.push(o); continue; }
+        if (o.t === 'up' && isDead(o.e, o.id)) { mark(o); continue; } /* server deleted it: never upload it back */
+        if (o.t === 'del') { if (isDead(o.e, o.id)) { mark(o); continue; } delOps.push(o); continue; }
         (byEnt[o.e] = byEnt[o.e] || []).push(o);
       }
       for (var d = 0; d < delOps.length; d++) {
