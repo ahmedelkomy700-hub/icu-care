@@ -2610,9 +2610,18 @@ function chkRender(){
   var h='<div class="card"><div class="row" style="gap:6px;margin-bottom:8px"><b>Tasks ('+all.filter(function(t){return !t.done}).length+')</b> <span class="muted" style="font-size:13px">'+esc(fdate(tday))+'</span></div>';
   h+='<div class="row" style="gap:6px;margin-bottom:8px"><input id="tk_n" placeholder="'+(kind==='todo'?'New task':'New item')+'" onkeydown="if(event.key===\'Enter\')taskAdd()" style="margin:0;flex:1"><button class="b" style="flex:none" onclick="taskAdd()">+ Add</button></div>';
   all.forEach(function(t){
+    if(taskEditing===t.id){
+      h+='<div style="display:flex;align-items:center;gap:8px;padding:8px;margin-bottom:6px;border-radius:10px;background:#fffbe6;border:1px solid #e0cf8a">'+
+        '<input id="tk_e" value="'+esc(t.text)+'" onkeydown="if(event.key===\'Enter\')taskSave(\''+t.id+'\')" style="margin:0;flex:1;font-size:16px">'+
+        '<button class="b" style="flex:none;padding:8px 12px" onclick="taskSave(\''+t.id+'\')">Save</button>'+
+        '<button class="b s" style="flex:none;padding:8px 12px" onclick="taskCancel()">Cancel</button></div>';
+      return;
+    }
+    var _canEd=taskCanEdit(t);
     h+='<div style="display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:6px;border-radius:10px;background:'+(t.done?'#d5f0d9':'#f4f7f7')+'">'+
      '<button onclick="taskTick(\''+t.id+'\','+(t.done?'false':'true')+')" aria-label="'+(t.done?'Done':'Open')+'" style="flex:none;width:40px;height:40px;border-radius:10px;border:2px solid '+(t.done?'#1d6b2c':'#8aa')+';background:'+(t.done?'#1d6b2c':'#fff')+';color:#fff;font-size:26px;line-height:1;padding:0">'+(t.done?'✓':'')+'</button>'+
-     '<div style="flex:1;font-size:18px;'+(t.done?'text-decoration:line-through;color:#4a6;':'')+'">'+esc(t.text)+(t.done?'<div class="muted" style="text-decoration:none;font-size:12px">Done '+hhmm(t.doneAt)+' - '+fdate(dstr(new Date(t.doneAt)))+(t.doneBy?' - '+esc(dispName(t.doneBy,t.doneByName)):'')+'</div>':(tDate(t)!==tday?'<div class="muted" style="text-decoration:none;font-size:12px">From '+fdate(tDate(t))+'</div>':''))+'</div>'+
+     '<div style="flex:1;font-size:18px;'+(t.done?'text-decoration:line-through;color:#4a6;':'')+'">'+esc(t.text)+(t.done?'<div class="muted" style="text-decoration:none;font-size:12px">Done '+hhmm(t.doneAt)+' - '+fdate(dstr(new Date(t.doneAt)))+(t.doneBy?' - '+esc(dispName(t.doneBy,t.doneByName)):'')+'</div>':(tDate(t)!==tday?'<div class="muted" style="text-decoration:none;font-size:12px">From '+fdate(tDate(t))+'</div>':''))+(t.editedAt?'<div class="muted" style="text-decoration:none;font-size:12px">Edited by '+esc(dispName(t.editedBy,t.editedByName))+' - '+fdate(dstr(new Date(t.editedAt)))+' '+hhmm(t.editedAt)+'</div>':'')+'</div>'+
+     (_canEd?'<button class="b s" style="flex:none;padding:6px 8px" onclick="taskEdit(\''+t.id+'\')">'+EDITI+'</button>':'')+
      '<button class="b s" style="flex:none;padding:6px 10px" onclick="taskDel(\''+t.id+'\')">'+DELI+'</button></div>';
   });
   if(!all.length)h+='<div class="muted">No items</div>';
@@ -2630,6 +2639,32 @@ function taskTick(id,on){
   save();chkRender();
 }
 function taskDel(id){if(!confirm('Delete this item?'))return;db.tasks=db.tasks.filter(function(x){return x.id!==id});save();chkRender()}
+var EDITI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+var taskEditing='';
+function taskCanEdit(t){
+  if(!t)return false;
+  try{if(window.isAdmin&&window.isAdmin())return true}catch(e){}
+  var me=Android.me();
+  return !!me&&t.by===me;
+}
+function taskEdit(id){
+  var t=db.tasks.find(function(x){return x.id===id});if(!t)return;
+  if(!taskCanEdit(t)){alert('Only the doctor who wrote this task, or the admin, can edit it');return}
+  taskEditing=id;chkRender();
+  setTimeout(function(){var e=$('tk_e');if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(err){}}},60);
+}
+function taskCancel(){taskEditing='';chkRender()}
+function taskSave(id){
+  var t=db.tasks.find(function(x){return x.id===id});
+  if(!t){taskEditing='';chkRender();return}
+  if(!taskCanEdit(t)){alert('Only the doctor who wrote this task, or the admin, can edit it');taskEditing='';chkRender();return}
+  var e=$('tk_e');
+  var v=e?String(e.value||'').trim():'';
+  if(!v){alert('The task cannot be empty');return}
+  t.text=v;
+  t.editedAt=Date.now();t.editedBy=Android.me();t.editedByName=myName();
+  taskEditing='';save();chkRender();
+}
 function ageEn(p){
   var m=null;
   if(p.dob){var q=p.dob.split('-'),n=new Date();m=(n.getFullYear()-q[0])*12+(n.getMonth()+1-q[1]);if(n.getDate()<q[2])m--}
@@ -2929,7 +2964,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v66';
+window.CLINIC_BUILD='v67';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
