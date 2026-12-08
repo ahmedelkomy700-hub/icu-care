@@ -2396,12 +2396,13 @@ function vRender(){
   if(window.noVoice&&window.noVoice()){b.innerHTML='';return}
   var l=db.voices.filter(function(v){return v.pid===dayCur.pid&&v.date===dayCur.d}).sort(function(a,c){return a.t-c.t}),h='';
   l.forEach(function(v){
-    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(dispName(v.by,v.byName)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button> <button class="b s" style="padding:8px 12px" onclick="vShare(\''+v.id+'\')">Share</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
+    h+='<div class="card" style="background:#f4f9f9"><div class="row"><span>'+fsecs(v.secs)+' - '+hhmm(v.t)+(v.by?' - '+esc(dispName(v.by,v.byName)):'')+'</span><span><button class="b s" style="padding:8px 12px" onclick="vPlay(\''+v.id+'\')">Play</button> <button class="b s" style="padding:8px 12px" onclick="vShare2(\''+v.id+'\')">Share</button>'+(canVoice(v)?' <button class="b s" style="padding:8px 12px" onclick="vDel(\''+v.id+'\')">'+DELI+'</button>':'')+'</span></div><div id="vp_'+v.id+'"></div></div>';
   });
   if(!l.length)h='<div class="muted" style="margin:6px 0">No recordings</div>';
   if(l.length>1&&l.every(canVoice))h+='<button class="b s" style="margin:6px 0" onclick="vDelDay()">Delete all recordings from today ('+l.length+')</button>';
   if(vPend&&vPend.pid===dayCur.pid&&vPend.d===dayCur.d)h+='<div class="card" style="background:#fff4d6"><div>The recording is on the phone but was not uploaded (network?)</div><button class="b" onclick="vRetry()">Retry upload</button></div>';
   b.innerHTML=h;vCtl();
+  try{var pf=l.slice(0,6);setTimeout(function(){pf.forEach(function(v){vPrep(v.id)})},400)}catch(e){}
 }
 function vCtl(){
   var c=$('vctl');if(!c)return;
@@ -2507,6 +2508,81 @@ async function vShare(id){
   }catch(e){}
   try{window.open(u,'_blank')}catch(e3){}
 }
+/* ---- voice share (v50): the recording is cached as soon as the voice list is on
+   screen, so navigator.share() is called synchronously inside the tap. The share
+   sheet is never replaced by a silent download: if sharing is impossible the app
+   says so and offers Open / Save. ---- */
+var vShareCache={},vSharePrep={};
+function vShareName(v){
+  var ext=(String(v.path||'').split('.').pop()||'m4a');
+  return 'ICU-voice-'+String(v.date||'')+'-'+String(hhmm(v.t)).replace(':','')+'.'+ext;
+}
+function vPrep(id){
+  if(vShareCache[id])return Promise.resolve(vShareCache[id]);
+  if(vSharePrep[id])return vSharePrep[id];
+  vSharePrep[id]=(async function(){
+    try{
+      var v=db.voices.find(function(x){return x.id===id});if(!v)return null;
+      var u=await Android.voiceUrl(v.path);if(!u)return null;
+      var r=await fetch(u);if(!r||!r.ok)return null;
+      var b=await r.blob(),nm=vShareName(v);
+      var mime=String(v.mime||'audio/mp4').split(';')[0].toLowerCase();if(mime.indexOf('audio/')!==0)mime='audio/mp4';
+      var f=null;try{f=new File([b],nm,{type:mime})}catch(e){f=null}
+      vShareCache[id]={blob:b,file:f,name:nm,url:u};
+      return vShareCache[id];
+    }catch(e){return null}
+    finally{delete vSharePrep[id]}
+  })();
+  return vSharePrep[id];
+}
+function vShareCan(id){
+  var c=vShareCache[id];if(!c||!c.file)return false;
+  try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[c.file]}))}catch(e){return false}
+}
+function vShareMsg(id,html){var box=$('vp_'+id);if(box)box.innerHTML=html}
+function vShareOpen(id){var c=vShareCache[id];if(c&&c.url){try{window.open(c.url,'_blank')}catch(e){}}}
+function vShareSave(id){
+  var c=vShareCache[id];if(!c||!c.blob)return;
+  try{
+    var o=URL.createObjectURL(c.blob),a=document.createElement('a');
+    a.href=o;a.download=c.name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){try{URL.revokeObjectURL(o)}catch(e){}},30000);
+  }catch(e){}
+}
+function vShareHelp(id,reason){
+  var c=vShareCache[id],u=c?c.url:'';
+  var h='<div class="card" style="background:#fff4d6;margin-top:6px"><b>'+(reason==='NotAllowedError'?'The share sheet did not open.':'This browser cannot open the share sheet for the recording.')+'</b>'+
+    '<div class="muted" style="margin-top:4px">افتح التسجيل أو نزّله على الموبايل، وبعدها ابعته من واتساب.</div>'+
+    (u?'<button class="b big" style="margin-top:8px" onclick="vShareOpen(\''+id+'\')">Open the recording</button>':'')+
+    (c?'<button class="b big s" style="margin-top:6px" onclick="vShareSave(\''+id+'\')">Save the recording to the phone</button>':'')+
+    (reason?'<div class="muted" style="font-size:12px;margin-top:6px">'+esc(String(reason))+'</div>':'')+
+    '</div>';
+  vShareMsg(id,h);
+}
+function vShareTry(id){
+  var c=vShareCache[id];if(!c||!c.file)return false;
+  if(!vShareCan(id))return false;
+  try{
+    var pr=navigator.share({files:[c.file],title:'Voice note'});
+    if(pr&&pr.catch)pr.catch(function(sh){if(sh&&sh.name==='AbortError')return;vShareHelp(id,sh&&sh.name?sh.name:'')});
+    return true;
+  }catch(e){return false}
+}
+async function vShare2(id){
+  var v=db.voices.find(function(x){return x.id===id});if(!v)return;
+  vShareMsg(id,'');
+  if(vShareTry(id))return;
+  if(vShareCache[id]){vShareHelp(id);return}
+  vShareMsg(id,'<div class="muted">Preparing the recording...</div>');
+  var c=await vPrep(id);
+  if(!c){vShareMsg(id,'<div class="muted">Cannot load the recording to share. Check the network.</div>');return}
+  if(vShareTry(id))return;
+  if(vShareCan(id)){
+    vShareMsg(id,'<div class="card" style="background:#e3eeee;margin-top:6px"><b>The recording is ready.</b><div class="muted" style="margin-top:4px">Tap Share again to open the share sheet.</div><button class="b big" style="margin-top:8px" onclick="vShare2(\''+id+'\')">Share now</button></div>');
+    return;
+  }
+  vShareHelp(id);
+}
 function vDel(id){
   if(!confirm('Delete this recording?'))return;
   var v=db.voices.find(function(x){return x.id===id});if(!v)return;
@@ -2563,7 +2639,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v49';
+window.CLINIC_BUILD='v50';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
