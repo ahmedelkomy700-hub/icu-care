@@ -326,6 +326,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   async function pull() {
     var since = lsGet(K_PULL, null);
+    /* v53 self-heal: no patients on this device while the server has live ones: ignore the cursor and pull the full list */
+    if (since) { try { var _d = db(); if (_d && (!_d.patients || !_d.patients.length)) since = null; } catch (e) {} }
     var newest = since, total = 0;
     for (var i = 0; i < ents().length; i++) {
       var e = ents()[i];
@@ -2703,7 +2705,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v52';
+window.CLINIC_BUILD='v53';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
