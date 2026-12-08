@@ -1689,7 +1689,7 @@ function chartRender(pid){
     h+='<td style="'+td+'">'+inp('stop',r.stop,'date')+'</td>';
     h+='<td style="'+td+'">'+inp('notes',r.notes)+'</td>';
     h+='<td style="'+td+';text-align:center"><input type="checkbox" id="ab_'+id+'"'+(chartAbx(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartAbxSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0"></td>';
-    h+='<td style="'+td+';text-align:center"><input type="checkbox" id="st_'+id+'"'+(chartSteroid(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartSterSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0">'+(chartSteroid(r)&&dText(r.dose)?'<div class="muted" style="font-size:11px;line-height:1.2;margin-top:2px;white-space:nowrap">'+esc(dText(r.dose))+'</div>':'')+'</td>';
+    h+='<td style="'+td+';text-align:center"><input type="checkbox" id="st_'+id+'"'+(chartSteroid(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartSterSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0">'+(chartSteroid(r)&&String(r.dose||'').trim()?'<div class="muted" style="font-size:11px;line-height:1.2;margin-top:2px;white-space:nowrap">'+esc(r.dose)+'</div>':'')+'</td>';
     h+='<td style="'+td+';white-space:nowrap;padding:2px 6px">'+
       '<button class="b s" style="padding:6px 8px;margin-right:4px" onclick="chartMove(\''+q+'\',\''+id+'\',-1)" title="Move up">&#9650;</button>'+
       '<button class="b s" style="padding:6px 8px;margin-right:4px" onclick="chartMove(\''+q+'\',\''+id+'\',1)" title="Move down">&#9660;</button>'+
@@ -1697,7 +1697,7 @@ function chartRender(pid){
     h+='</tr>';
   });
   h+='</table></div>';
-  var _st2=[];rows.forEach(function(r){if(chartSteroid(r)&&dText(r.dose))_st2.push(esc(dText(r.drug))+' '+esc(dText(r.dose)))});
+  var _st2=[];rows.forEach(function(r){if(chartSteroid(r)&&String(r.dose||'').trim())_st2.push(esc(r.drug||'')+' '+esc(r.dose))});
   if(_st2.length)h='<div style="margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#eef7f7;color:#0f6466;font-size:13px;line-height:1.4"><b>Steroids:</b> '+_st2.join(' · ')+'</div>'+h;
   e.innerHTML=h;
   var _sc2=e.querySelector('div');if(_sc2){_sc2.scrollTop=_st;_sc2.scrollLeft=_sl;} try{window.scrollTo(0,_wy)}catch(err){}
@@ -2755,7 +2755,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v59';
+window.CLINIC_BUILD='v60';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
