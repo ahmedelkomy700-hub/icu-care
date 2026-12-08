@@ -2620,7 +2620,7 @@ function chkRender(){
     var _canEd=taskCanEdit(t);
     h+='<div style="display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:6px;border-radius:10px;background:'+(t.done?'#d5f0d9':'#f4f7f7')+'">'+
      '<button onclick="taskTick(\''+t.id+'\','+(t.done?'false':'true')+')" aria-label="'+(t.done?'Done':'Open')+'" style="flex:none;width:40px;height:40px;border-radius:10px;border:2px solid '+(t.done?'#1d6b2c':'#8aa')+';background:'+(t.done?'#1d6b2c':'#fff')+';color:#fff;font-size:26px;line-height:1;padding:0">'+(t.done?'✓':'')+'</button>'+
-     '<div style="flex:1;font-size:18px;'+(t.done?'text-decoration:line-through;color:#4a6;':'')+'">'+esc(t.text)+(t.done?'<div class="muted" style="text-decoration:none;font-size:12px">Done '+hhmm(t.doneAt)+' - '+fdate(dstr(new Date(t.doneAt)))+(t.doneBy?' - '+esc(dispName(t.doneBy,t.doneByName)):'')+'</div>':(tDate(t)!==tday?'<div class="muted" style="text-decoration:none;font-size:12px">From '+fdate(tDate(t))+'</div>':''))+(t.editedAt?'<div class="muted" style="text-decoration:none;font-size:12px">Edited by '+esc(dispName(t.editedBy,t.editedByName))+' - '+fdate(dstr(new Date(t.editedAt)))+' '+hhmm(t.editedAt)+'</div>':'')+'</div>'+
+     '<div style="flex:1;font-size:18px;'+(t.done?'text-decoration:line-through;color:#4a6;':'')+'">'+esc(t.text)+(t.done?'<div class="muted" style="text-decoration:none;font-size:12px">Done '+hhmm(t.doneAt)+' - '+fdate(dstr(new Date(t.doneAt)))+(t.doneBy?' - '+esc(dispName(t.doneBy,t.doneByName)):'')+'</div>':(tDate(t)!==tday?'<div class="muted" style="text-decoration:none;font-size:12px">From '+fdate(tDate(t))+'</div>':''))+'</div>'+
      (_canEd?'<button class="b s" style="flex:none;padding:6px 8px" onclick="taskEdit(\''+t.id+'\')">'+EDITI+'</button>':'')+
      '<button class="b s" style="flex:none;padding:6px 10px" onclick="taskDel(\''+t.id+'\')">'+DELI+'</button></div>';
   });
@@ -2964,7 +2964,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v67';
+window.CLINIC_BUILD='v68';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
