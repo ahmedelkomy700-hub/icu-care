@@ -1704,6 +1704,23 @@ function chartCatName(k){var o='Other';CHART_CATS.forEach(function(x){if(x[0]===
 function chartCatOf(r){if(!r)return 'other';var ok=false;CHART_CATS.forEach(function(x){if(x[0]===r.cat)ok=true});if(ok)return r.cat;if(chartAbx(r))return 'abx';var n=String(r.drug||'').toLowerCase();if(/dopamin|dobutamin|adrenalin|noradrenalin|epinephrin|norepinephrin|levophed|vasopressin/.test(n))return 'cv';if(/magnesium|sulfate|sulphate|calcium|gluconate/.test(n))return 'lytes';if(chartSteroid(r))return 'steroid';return 'other'}
 function chartCatOpts(cur){var o='';CHART_CATS.forEach(function(x){o+='<option value="'+x[0]+'"'+(cur===x[0]?' selected':'')+'>'+x[1]+'</option>'});return o}
 function chartCatSet(pid,id,v){var p=P(pid);if(!p)return;var r=chartOf(p).filter(function(x){return x.id===id})[0];if(!r)return;var ok=false;CHART_CATS.forEach(function(x){if(x[0]===v)ok=true});if(!ok)return;r.cat=v;r.at=Date.now();chartDirty=true;chartFlush();chartRender(pid)}
+function chartCatClose(){var e=document.getElementById('catpick');if(e&&e.parentNode)e.parentNode.removeChild(e)}
+function chartCatPick(pid,id){
+  chartCatClose();
+  var p=P(pid);if(!p)return;
+  var r=chartOf(p).filter(function(x){return x.id===id})[0];if(!r)return;
+  var cur=chartCatOf(r);
+  var w=document.createElement('div');w.id='catpick';
+  w.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:rgba(0,0,0,.45);display:flex;align-items:flex-end';
+  var h='<div style="background:#fff;width:100%;max-height:80%;overflow:auto;border-radius:14px 14px 0 0;padding:12px">'+
+    '<div style="font-weight:600;margin-bottom:8px">Group for '+esc(r.drug||'this drug')+'</div>';
+  CHART_CATS.forEach(function(x){
+    h+='<button class="b '+(x[0]===cur?'':'s')+'" style="display:block;width:100%;margin-bottom:6px;padding:12px;text-align:left" onclick="chartCatSet(\''+sq(pid)+'\',\''+sq(id)+'\',\''+x[0]+'\');chartCatClose()">'+x[1]+(x[0]===cur?' - current':'')+'</button>';
+  });
+  h+='<button class="b s" style="display:block;width:100%;padding:12px" onclick="chartCatClose()">Cancel</button></div>';
+  w.innerHTML=h;
+  document.body.appendChild(w);
+}
 function chartCount(pid){var p=P(pid);return p?chartOf(p).length:0}
 function drugChart(pid){
   var p=P(pid);if(!p){goBack();return}
@@ -1828,7 +1845,7 @@ function chartRender(pid){
     h+='<td style="'+td+';text-align:center;font-size:12px;color:#456;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none" onpointerdown="chartGrab(event,\''+q+'\',\''+id+'\')" title="Hold and drag to reorder">&#10303; '+(ri+1)+'</td>';
     h+='<td style="'+td+'">'+inp('date',r.date,'date')+'</td>';
     h+='<td style="'+td+'">'+inp('drug',r.drug)+chartDayLabel(r)+'</td>';
-    h+='<td style="'+td+'"><select onchange="chartCatSet(\''+q+'\',\''+id+'\',this.value)" style="margin:0;padding:6px;font-size:13px;min-width:126px">'+chartCatOpts(chartCatOf(r))+'</select></td>';
+    h+='<td style="'+td+';text-align:center"><span onclick="chartCatPick(\''+q+'\',\''+id+'\')" style="display:inline-block;padding:6px 8px;border-radius:8px;background:#eef7f7;color:#0f6466;font-size:12px;line-height:1.2;white-space:nowrap;cursor:pointer">'+chartCatName(chartCatOf(r))+'</span></td>';
     h+='<td style="'+td+'">'+inp('dose',r.dose)+'</td>';
     h+='<td style="'+td+'">'+inp('route',r.route)+'</td>';
     h+='<td style="'+td+'">'+inp('freq',r.freq)+'</td>';
@@ -2912,7 +2929,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v65';
+window.CLINIC_BUILD='v66';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
