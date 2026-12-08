@@ -268,10 +268,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (first) {                                                   /* the same child twice */
         var keepFirst = L[first.id] && !L[p.id] ? true : (!L[first.id] && !L[p.id] ? patClin(first) >= patClin(p) : false);
         var lose = keepFirst ? p : first;
-        if (!keepFirst) keep[keep.indexOf(first)] = p;
-        if (L[lose.id]) { /* both live on the server: leave the server alone, just do not show the loser */ }
-        else if (patClin(lose) > 0) hidden[lose.id] = 1;              /* keeps its data, never shown, never uploaded */
-        else markDead('patients', lose.id);
+        hidden[lose.id] = 1;                                          /* v54: hide a duplicate on this device only: never remove it, never mark it dead */
+        keep.push(p);                                                 /* keep both rows in the data so nothing disappears and no delete can be inferred */
         removed++;
         return;
       }
@@ -434,7 +432,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       });
       Object.keys(s).forEach(function (id) {
         if (!(id in c)) ops = ops.filter(function (o) { return !(o.t === 'up' && o.e === e && o.id === id); });
-        if (!(id in c) && !isDead(e, id)) put({ t: 'del', e: e, id: id });
+        if (!(id in c) && !isDead(e, id)) { if (e !== 'patients' || (lsGet('icu_delq_v1', {}) || {})[id]) put({ t: 'del', e: e, id: id }); }
       });
     });
     var sm = snap._money || {}, cm = cur._money || {};
@@ -1924,7 +1922,8 @@ function savePatient(id){
   go(function(){patient(id)});
 }
 function delPatient(id){
-  if(!confirm('Delete the patient with all visits and appointments? This cannot be undone'))return;
+  var _t=prompt('To delete this patient and their whole file, type DELETE in capitals. This cannot be undone.'); if(_t!=='DELETE')return;
+  var _q=lsGet('icu_delq_v1',{})||{}; _q[id]=1; lsSet('icu_delq_v1',_q);
   db.patients=db.patients.filter(function(p){return p.id!==id});
   db.visits.filter(function(v){return v.pid===id}).forEach(function(v){(v.photos||[]).forEach(function(i){Android.del(i)})});db.visits=db.visits.filter(function(v){return v.pid!==id});
   db.appts=db.appts.filter(function(v){return v.pid!==id});
@@ -2705,7 +2704,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v53';
+window.CLINIC_BUILD='v54';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
