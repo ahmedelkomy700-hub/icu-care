@@ -268,7 +268,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (first) {                                                   /* the same child twice */
         var keepFirst = L[first.id] && !L[p.id] ? true : (!L[first.id] && !L[p.id] ? patClin(first) >= patClin(p) : false);
         var lose = keepFirst ? p : first;
-        hidden[lose.id] = 1;                                          /* v54: hide a duplicate on this device only: never remove it, never mark it dead */
+        if (!L[lose.id]) hidden[lose.id] = 1;                         /* v55: never hide a row the server has live; hide a duplicate only when it exists on this device alone */
         keep.push(p);                                                 /* keep both rows in the data so nothing disappears and no delete can be inferred */
         removed++;
         return;
@@ -370,6 +370,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
     lsSet(K_DEAD, dead);
     lsSet(K_LIVE, live);                       /* the server's live list: the only patients this device may show or send */
+    try { var _h = lsGet(K_HIDE, {}) || {}, _hd = false; Object.keys(_h).forEach(function (hid) { if (live[hid]) { delete _h[hid]; _hd = true; } }); if (_hd) { lsSet(K_HIDE, _h); changed = true; } } catch (e) {}
+    /* v55: a row the server has live is never left hidden on this device */
     var mine = myNew(), mineDirty = false;
     Object.keys(mine).forEach(function (id) { if (live[id]) { delete mine[id]; mineDirty = true; } });
     if (mineDirty) lsSet(K_MYNEW, mine);
@@ -2704,7 +2706,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v54';
+window.CLINIC_BUILD='v55';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
