@@ -1698,7 +1698,7 @@ function chartOf(p){if(!p)return[];if(!p.chart)p.chart=[];return p.chart}
 function canChartRow(r){if(!r)return false;try{if(window.isAdmin&&window.isAdmin())return true}catch(e){}var me=window.myId?window.myId():'';return !!me&&r.owner===me}
 function chartStopped(r){return !!(r&&r.stop&&r.stop<=today())}
 function chartDayN(r){return chartDay(r)}
-function chartDayLabel(r){var n=chartDayN(r);if(!n)return'';var st=chartStopped(r);return '<div style="font-size:11px;line-height:1.2;margin-top:2px;white-space:nowrap;color:'+(st?'#8a1c1c':'#0f6466')+'">Day '+n+(st?', stopped':'')+'</div>'}
+function chartDayLabel(r){if(!(chartAbx(r)||chartSteroid(r)))return'';var n=chartDayN(r);if(!n)return'';var st=chartStopped(r);return '<div style="font-size:11px;line-height:1.2;margin-top:2px;white-space:nowrap;color:'+(st?'#8a1c1c':'#0f6466')+'">Day '+n+(st?', stopped':'')+'</div>'}
 var CHART_CATS=[['abx','Antibiotic'],['cv','Cardiovascular'],['lytes','Mg / Ca'],['steroid','Steroid'],['other','Other']];
 function chartCatName(k){var o='Other';CHART_CATS.forEach(function(x){if(x[0]===k)o=x[1]});return o}
 function chartCatGuess(name){
@@ -1970,7 +1970,7 @@ function patientExtras(id){
   if(act.length){
     h+='<div class="muted" style="margin-top:6px">Active today ('+act.length+')</div><ul style="margin:6px 0 0 18px;padding:0">';
     act.forEach(function(r){
-      var d=chartDay(r);
+      var d=(chartAbx(r)||chartSteroid(r))?chartDay(r):0;
       h+='<li style="margin-bottom:4px"><b>'+esc(r.drug)+'</b>'+((r.dose||'').trim()?' '+esc(r.dose):'')+(d?' <span class="muted">Day '+d+(chartStopped(r)?', stopped':'')+'</span>':'')+'</li>';
     });
     h+='</ul>';
@@ -2984,7 +2984,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v69';
+window.CLINIC_BUILD='v70';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
