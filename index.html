@@ -644,12 +644,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (r === 'doctor') {
       if (member && member.can_see_money === false) {
         var bb = document.querySelectorAll('#app button');
-        for (var k = 0; k < bb.length; k++) { if ((bb[k].textContent || '').indexOf('Accounts') >= 0) bb[k].style.display = 'none'; }
+        for (var k = 0; k < bb.length; k++) { if (bb[k].getAttribute('data-set') === '1') continue; if ((bb[k].textContent || '').indexOf('Accounts') >= 0) bb[k].style.display = 'none'; }
       }
       return;
     }
     var btns = document.querySelectorAll('#app button');
     for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute('data-set') === '1') continue;
       var t = (btns[i].textContent || '').trim();
       if (t.indexOf('Accounts') >= 0 || t.indexOf('Backup') >= 0 ||
           t.indexOf('New visit') >= 0 || t === 'Edit' || t.indexOf('Delete visit') >= 0) {
@@ -2254,9 +2255,9 @@ function settings(){
   setT('Settings',true);
   var _b='width:100%;text-align:left;margin:0 0 8px;padding:14px 16px;font-size:16px';
   R('<div class="card"><b>Clinic settings</b><div class="muted" style="margin:6px 0 12px">Only the clinic owner sees this screen.</div>'+
-    '<button class="b big" style="'+_b+'" onclick="go(backup)">Backup and Restore</button>'+
-    '<button class="b big" style="'+_b+'" onclick="go(fees)">Accounts</button>'+
-    '<button class="b big" style="'+_b+'" onclick="go(signins)">Sign-ins</button>'+
+    '<button class="b big" data-set="1" style="'+_b+'" onclick="go(backup)">Backup and Restore</button>'+
+    '<button class="b big" data-set="1" style="'+_b+'" onclick="go(fees)">Accounts</button>'+
+    '<button class="b big" data-set="1" style="'+_b+'" onclick="go(signins)">Sign-ins</button>'+
     '</div>');
 }
 function signins(){
@@ -2717,7 +2718,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v56';
+window.CLINIC_BUILD='v57';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
