@@ -50,7 +50,7 @@ pre{white-space:pre-wrap;font-family:inherit;margin:4px 0}
   <div style="margin-top:18px;font-size:13px;color:#cfe9e9;max-width:320px">Data is saved online and only permitted accounts can see it</div>
 </div>
 <div id="cloudStatus" style="position:fixed;bottom:8px;left:8px;transform:none;max-width:70vw;background:#0f6466;color:#fff;font-size:11px;padding:3px 8px;border-radius:999px;opacity:0;transition:opacity .3s;z-index:130;pointer-events:none"></div>
-<header><button id="bk" onclick="goBack()" style="display:none">‹</button><h1 id="ttl">Pediatric ICU</h1></header>
+<header><button id="bk" onclick="goBack()" style="display:none">‹</button><h1 id="ttl">Pediatric ICU</h1><button id="setBtn" onclick="go(settings)" style="display:none;background:none;border:1px solid #ffffff99;color:#fff;font-size:13px;font-weight:normal;padding:5px 9px;border-radius:8px;flex:0 0 auto;margin:0 6px 0 0">Settings</button></header>
 <main id="app"></main>
 <div id="lock" style="display:none;position:fixed;inset:0;background:#0f8b8d;color:#fff;z-index:99;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center">
 <div style="height:52px"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h2 id="lk_t" style="margin:8px 0">Pediatric ICU</h2><div id="lk_m" style="min-height:24px;margin-bottom:8px"></div>
@@ -640,6 +640,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var r = member && member.role;
     if (!r) r = lsGet(K_ROLE, 'doctor');
     window.__role = r;
+    try { var _sb = document.getElementById('setBtn'); if (_sb) _sb.style.display = (window.isAdmin && window.isAdmin()) ? 'inline-block' : 'none'; } catch (e) {}
     if (r === 'doctor') {
       if (member && member.can_see_money === false) {
         var bb = document.querySelectorAll('#app button');
@@ -1556,7 +1557,7 @@ function saveRem(){
 /* HOME */
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button><div style="text-align:center;margin:90px 0 20px"><a href="#" onclick="go(backup);return false" style="color:#8aa0a1;font-size:13px">Backup</a>'+(window.isAdmin&&window.isAdmin()?' &middot; <a href="#" onclick="go(signins);return false" style="color:#8aa0a1;font-size:13px">Sign-ins</a>':'')+'</div>');
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button>');
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -2248,6 +2249,16 @@ function siWhen(iso){
     return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());
   }catch(e){return String(iso||'')}
 }
+function settings(){
+  if(!(window.isAdmin&&window.isAdmin())){alert('Only the clinic owner can see this.');return}
+  setT('Settings',true);
+  var _b='width:100%;text-align:left;margin:0 0 8px;padding:14px 16px;font-size:16px';
+  R('<div class="card"><b>Clinic settings</b><div class="muted" style="margin:6px 0 12px">Only the clinic owner sees this screen.</div>'+
+    '<button class="b big" style="'+_b+'" onclick="go(backup)">Backup and Restore</button>'+
+    '<button class="b big" style="'+_b+'" onclick="go(fees)">Accounts</button>'+
+    '<button class="b big" style="'+_b+'" onclick="go(signins)">Sign-ins</button>'+
+    '</div>');
+}
 function signins(){
   if(!(window.isAdmin&&window.isAdmin())){alert('Only the clinic owner can see this.');return}
   setT('Sign-ins',true);
@@ -2706,7 +2717,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v55';
+window.CLINIC_BUILD='v56';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
