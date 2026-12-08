@@ -1689,7 +1689,7 @@ function chartRender(pid){
     h+='<td style="'+td+'">'+inp('stop',r.stop,'date')+'</td>';
     h+='<td style="'+td+'">'+inp('notes',r.notes)+'</td>';
     h+='<td style="'+td+';text-align:center"><input type="checkbox" id="ab_'+id+'"'+(chartAbx(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartAbxSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0"></td>';
-    h+='<td style="'+td+';text-align:center"><input type="checkbox" id="st_'+id+'"'+(chartSteroid(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartSterSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0">'+(chartSteroid(r)&&String(r.dose||'').trim()?'<div class="muted" style="font-size:11px;line-height:1.2;margin-top:2px;white-space:nowrap">'+esc(r.dose)+'</div>':'')+'</td>';
+    h+='<td style="'+td+';text-align:center;white-space:nowrap"><input type="checkbox" id="st_'+id+'"'+(chartSteroid(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartSterSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0">'+(chartSteroid(r)&&String(r.dose||'').trim()?'<span style="font-size:11px;line-height:1;margin-left:3px;color:#475569">'+esc(r.dose)+'</span>':'')+'</td>';
     h+='<td style="'+td+';white-space:nowrap;padding:2px 6px">'+
       '<button class="b s" style="padding:6px 8px;margin-right:4px" onclick="chartMove(\''+q+'\',\''+id+'\',-1)" title="Move up">&#9650;</button>'+
       '<button class="b s" style="padding:6px 8px;margin-right:4px" onclick="chartMove(\''+q+'\',\''+id+'\',1)" title="Move down">&#9660;</button>'+
@@ -2755,7 +2755,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v60';
+window.CLINIC_BUILD='v61';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
