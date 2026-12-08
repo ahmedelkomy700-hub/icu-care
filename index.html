@@ -1560,12 +1560,12 @@ function home(){
 var chartDirty=false,chartT=null;
 function chartOf(p){if(!p)return[];if(!p.chart)p.chart=[];return p.chart}
 function canChartRow(r){if(!r)return false;try{if(window.isAdmin&&window.isAdmin())return true}catch(e){}var me=window.myId?window.myId():'';return !!me&&r.owner===me}
-function chartStopped(r){return !!(r&&r.stop&&r.stop<today())}
+function chartStopped(r){return !!(r&&r.stop&&r.stop<=today())}
 function chartCount(pid){var p=P(pid);return p?chartOf(p).length:0}
 function drugChart(pid){
   var p=P(pid);if(!p){goBack();return}
   setT('Drug chart - '+p.name,true);
-  R('<div class="card"><div class="muted" style="margin-bottom:8px">Every doctor in the clinic sees this chart. A drug whose stop date has passed stays listed as stopped.</div><div id="chbox"></div><div id="ch_s" class="muted" style="margin-top:6px"></div><button class="b big" style="margin-top:8px" onclick="chartAdd(\''+sq(pid)+'\')">+ Add drug</button></div>');
+  R('<div class="card"><div class="muted" style="margin-bottom:8px">Every doctor in the clinic sees this chart. A drug whose stop date is today or earlier shows as stopped, with the date and who stopped it.</div><div id="chbox"></div><div id="ch_s" class="muted" style="margin-top:6px"></div><button class="b big" style="margin-top:8px" onclick="chartAdd(\''+sq(pid)+'\')">+ Add drug</button></div>');
   chartRender(pid);
 }
 function chartRender(pid){
@@ -1592,7 +1592,7 @@ function chartRender(pid){
     h+='<td style="'+td+'">'+inp('stop',r.stop,'date')+'</td>';
     h+='<td style="'+td+'">'+inp('notes',r.notes)+'</td>';
     h+='<td style="'+td+';text-align:center"><input type="checkbox" id="ab_'+id+'"'+(chartAbx(r)?' checked':'')+(canChartRow(r)?'':' disabled')+' onchange="chartAbxSet(\''+q+'\',\''+id+'\',this.checked)" style="width:22px;height:22px;margin:0"></td>';
-    h+='<td style="'+td+';white-space:nowrap;padding:2px 6px">'+(st?'<span class="tag cancel">Stopped</span> ':'')+(canChartRow(r)?'<button class="b d" style="padding:6px 10px" onclick="chartDel(\''+q+'\',\''+id+'\')">'+DELI+'</button>':'')+'</td>';
+    h+='<td style="'+td+';white-space:nowrap;padding:2px 6px">'+(st?'<span class="tag cancel">Stopped</span><div class="muted" style="font-size:11px;line-height:1.3">'+esc(dText(r.stop))+(r.stopName?' - '+esc(r.stopName):'')+'</div>':'')+(canChartRow(r)?'<button class="b s" style="padding:6px 10px;margin-right:4px" onclick="chartStop(\''+q+'\',\''+id+'\')">'+(st?'Reopen':'Stop')+'</button><button class="b d" style="padding:6px 10px" onclick="chartDel(\''+q+'\',\''+id+'\')">'+DELI+'</button>':'')+'</td>';
     h+='</tr>';
   });
   h+='</table></div>';
@@ -1609,9 +1609,10 @@ function chartEdit(pid,id,k,v){
   var r=chartOf(p).find(function(x){return x.id===id});if(!r)return;
   if(!canChartRow(r))return;
   r[k]=v;r.at=Date.now();chartDirty=true;
+  if(k==='stop'){if(v){r.stopBy=(window.myId?window.myId():'');r.stopName=(window.myName?window.myName():'');r.stopAt=Date.now()}else{delete r.stopBy;delete r.stopName;delete r.stopAt}}
   if(k==='drug'&&r.abx!==true&&r.abx!==false){var cb=$('ab_'+id);if(cb)cb.checked=isAbx(v)}
   var s=$('ch_s');if(s)s.textContent='...';
-  clearTimeout(chartT);chartT=setTimeout(chartFlush,900);
+  clearTimeout(chartT);if(k==='stop'){chartFlush()}else{chartT=setTimeout(chartFlush,900)}
 }
 function chartAbxSet(pid,id,v){
   var p=P(pid);if(!p)return;
@@ -1621,6 +1622,19 @@ function chartAbxSet(pid,id,v){
 function chartFlush(){
   if(!chartDirty)return;chartDirty=false;save();
   var s=$('ch_s');if(s)s.textContent='Saved ✓';
+}
+function chartStop(pid,id){
+  var p=P(pid);if(!p)return;
+  var r=chartOf(p).find(function(x){return x.id===id});if(!r)return;
+  if(!canChartRow(r)){alert('Only the doctor who added this drug, or the admin, can stop it');return}
+  if(r.stop){
+    if(!confirm('Reopen '+(r.drug||'this drug')+'? The stop date will be cleared.'))return;
+    r.stop='';delete r.stopBy;delete r.stopName;delete r.stopAt;
+  } else {
+    if(!confirm('Stop '+(r.drug||'this drug')+' today ('+dText(today())+')?'))return;
+    r.stop=today();r.stopBy=(window.myId?window.myId():'');r.stopName=(window.myName?window.myName():'');r.stopAt=Date.now();
+  }
+  r.at=Date.now();save();chartRender(pid);
 }
 function chartDel(pid,id){
   var p=P(pid);if(!p)return;
@@ -1636,7 +1650,7 @@ function chartActive(pid){
     if(!(r.drug||'').trim())return false;
     var st=r.start||r.date||'';
     if(st&&st>t)return false;
-    if(r.stop&&r.stop<t)return false;
+    if(r.stop&&r.stop<=t)return false;
     return true;
   });
 }
@@ -2549,7 +2563,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v48';
+window.CLINIC_BUILD='v49';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
