@@ -1701,7 +1701,27 @@ function chartDayN(r){return chartDay(r)}
 function chartDayLabel(r){var n=chartDayN(r);if(!n)return'';var st=chartStopped(r);return '<div style="font-size:11px;line-height:1.2;margin-top:2px;white-space:nowrap;color:'+(st?'#8a1c1c':'#0f6466')+'">Day '+n+(st?', stopped':'')+'</div>'}
 var CHART_CATS=[['abx','Antibiotic'],['cv','Cardiovascular'],['lytes','Mg / Ca'],['steroid','Steroid'],['other','Other']];
 function chartCatName(k){var o='Other';CHART_CATS.forEach(function(x){if(x[0]===k)o=x[1]});return o}
-function chartCatOf(r){if(!r)return 'other';var ok=false;CHART_CATS.forEach(function(x){if(x[0]===r.cat)ok=true});if(ok)return r.cat;if(chartAbx(r))return 'abx';var n=String(r.drug||'').toLowerCase();if(/dopamin|dobutamin|adrenalin|noradrenalin|epinephrin|norepinephrin|levophed|vasopressin/.test(n))return 'cv';if(/magnesium|sulfate|sulphate|calcium|gluconate/.test(n))return 'lytes';if(chartSteroid(r))return 'steroid';return 'other'}
+function chartCatGuess(name){
+  var n=String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  if(!n)return '';
+  var first=n.split(' ')[0]||'';
+  function has(list){for(var i=0;i<list.length;i++){var t=list[i];if(first===t)return true;if(t.length>=4&&first.indexOf(t)===0)return true}return false}
+  if(has(['mg','mgso4','magnesium','sulphate','sulfate','ca','cacl','cacl2','calcium','cagluconate']))return 'lytes';
+  if(has(['solumedrol','solu','methylprednisolone','methylpred','dexa','dexamethasone','hydrocortisone','prednisolone','prednisone','cortef','solucortef','betamethasone','dexason']))return 'steroid';
+  if(has(['dopamine','dobutamine','adrenaline','noradrenaline','epinephrine','norepinephrine','milrinone','nitroglycerin','nitroprusside','levophed']))return 'cv';
+  if(has(['maxipime','cefepime','dalacin','clindamycin','meronem','meropenem','vancomycin','tamiflu','oseltamivir','ampicillin','gentamicin','amikacin','ceftriaxone','flagyl','metronidazole','fluconazole','voriconazole','amphotericin','colistin','tazocin','piperacillin','unasyn','augmentin','zithromax','azithromycin','linezolid','teicoplanin']))return 'abx';
+  return '';
+}
+function chartCatOf(r){
+  if(!r)return 'other';
+  var ok=false;CHART_CATS.forEach(function(x){if(x[0]===r.cat)ok=true});
+  if(ok)return r.cat;
+  if(chartAbx(r))return 'abx';
+  var g=chartCatGuess(r.drug);
+  if(g)return g;
+  if(chartSteroid(r))return 'steroid';
+  return 'other';
+}
 function chartCatOpts(cur){var o='';CHART_CATS.forEach(function(x){o+='<option value="'+x[0]+'"'+(cur===x[0]?' selected':'')+'>'+x[1]+'</option>'});return o}
 function chartCatSet(pid,id,v){var p=P(pid);if(!p)return;var r=chartOf(p).filter(function(x){return x.id===id})[0];if(!r)return;var ok=false;CHART_CATS.forEach(function(x){if(x[0]===v)ok=true});if(!ok)return;r.cat=v;r.at=Date.now();chartDirty=true;chartFlush();chartRender(pid)}
 function chartCatClose(){var e=document.getElementById('catpick');if(e&&e.parentNode)e.parentNode.removeChild(e)}
@@ -2964,7 +2984,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v68';
+window.CLINIC_BUILD='v69';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
