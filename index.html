@@ -1127,6 +1127,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     sb = window.supabase.createClient(CFG.url, CFG.anonKey, {
       auth: { persistSession: true, autoRefreshToken: true, experimental: CFG.passkeys ? { passkey: true } : undefined }
     });
+    try{window.__sb=sb;}catch(e){}
     var g = await sb.auth.getSession();
     session = g.data && g.data.session;
     var go = el('cgGo'); if (go) go.addEventListener('click', signIn);
@@ -1794,7 +1795,7 @@ function pals(){
   R(h);
 }
 var pvS=1,pvX=0,pvY=0,pvST=null,pvPT=null;
-function palsSigned(n){try{return sb.storage.from('pals').createSignedUrl(n+'.jpg',3600).then(function(r){return (r&&!r.error&&r.data&&r.data.signedUrl)?r.data.signedUrl:'';}).catch(function(){return '';});}catch(e){return Promise.resolve('');}}
+function palsSigned(n){try{var _c=window.__sb;if(!_c)return Promise.resolve('');return _c.storage.from('pals').createSignedUrl(n+'.jpg',3600).then(function(r){return (r&&!r.error&&r.data&&r.data.signedUrl)?r.data.signedUrl:'';}).catch(function(){return '';});}catch(e){return Promise.resolve('');}}
 function palsOpen(i){
   var c=PALS_CARDS[i];if(!c)return;
   var d=document.getElementById('pv');
@@ -3222,7 +3223,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v79';
+window.CLINIC_BUILD='v80';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
