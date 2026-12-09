@@ -92,7 +92,16 @@ button.b.s.tab:not([style*="opacity:.5"]){background:linear-gradient(160deg,#4aa
 #pvbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,0));z-index:2}
 #pvbar b{color:#fff;font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;flex:1;font-family:inherit}
 #pvx{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:10px;font-size:13px;font-weight:700;padding:6px 12px;font-family:inherit}
-#pvhint{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:rgba(255,255,255,.72);font-size:11px;font-weight:700;letter-spacing:.3px}
+#pvhint{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:rgba(255,255,255,.72);font-size:11px;font-weight:700;letter-spacing:.3px}.gseg{display:flex;gap:8px;margin:0 2px 8px}
+.gseg button{flex:1;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.66);font-family:inherit;font-size:11px;font-weight:800;letter-spacing:1.2px;color:#7a6a58;box-shadow:0 4px 12px rgba(120,95,70,.08)}
+.gseg button.on{background:linear-gradient(160deg,#14807f,#0f6466);color:#fff;box-shadow:0 8px 18px rgba(15,100,102,.28)}
+.gsec{margin:14px 2px 8px;font-size:11px;font-weight:800;letter-spacing:1.1px;color:#0f6466;text-transform:uppercase}
+.gch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
+.gc{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(255,255,255,.68));border:1px solid rgba(255,255,255,.95);box-shadow:0 8px 18px rgba(70,50,25,.12),0 1px 3px rgba(70,50,25,.06);font-family:inherit;text-align:left}
+.gc img{width:100%;height:150px;object-fit:cover;object-position:center;border-radius:10px;background:#fff;display:block}
+.gc .gt2{font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#12313c;line-height:1.25}
+.gc .gs{font-size:9.5px;font-weight:700;letter-spacing:.3px;color:#8a7862;text-transform:uppercase}
+
 
 
 </style></head><body>
@@ -1838,18 +1847,66 @@ function pvEnd(e){
 }
 function pvDbl(){pvS=pvS>1.05?1:2.6;pvX=0;pvY=0;pvClamp();applyPV();}
 
-var GROWTH_GROUPS=[
- {t:'Day one to 24 months',n:'weight, length, head'},
- {t:'2 to 20 years',n:'weight, height, BMI'}
-];
+var GROWTH={
+ girls:[
+  {h:'0-24 Months',cards:[
+   {t:'Length for age / Weight for age',s:'0-24 months',f:'girls_length-weight_0-24'},
+   {t:'Head circumference / Weight for length',s:'0-24 months',f:'girls_head-circumference-weight-for-length_0-24'}]},
+  {h:'2-20 Years',cards:[
+   {t:'Stature for age',s:'2-20 years · 2000 CDC 3rd-97th',f:'girls_stature-weight_2-20_3rd-97th'},
+   {t:'Stature for age',s:'2-20 years · 1977 NCHS 5th-95th',f:'girls_stature-weight_2-20_5th-95th'},
+   {t:'BMI for age',s:'2-20 years · 2000 CDC 3rd-97th',f:'girls_bmi_2-20_3rd-97th'},
+   {t:'BMI for age',s:'2-20 years · 1977 NCHS 5th-95th',f:'girls_bmi_2-20_5th-95th'},
+   {t:'Weight for stature',s:'2-20 years · 1977 NCHS 5th-95th',f:'girls_weight-for-stature_5th-95th'}]},
+  {h:'Preterm and newborn',cards:[
+   {t:'Weight for gestational age',s:'Newborn · 23-42 weeks',f:'girls_weight_neonatal_gestation'},
+   {t:'Length and head circumference',s:'Newborn · gestational age',f:'girls_length-head-circumference_neonatal_gestation'},
+   {t:'Fenton preterm chart',s:'Preterm · gestational age',f:'girls_preterm-fenton_gestation'},
+   {t:'Weight, IHDP',s:'LBW 1301-2500 g',f:'girls_weight_preterm-ihdp-lbw'},
+   {t:'Head circumference, IHDP',s:'LBW 1301-2500 g',f:'girls_head-circumference_preterm-ihdp-lbw'},
+   {t:'Weight, IHDP',s:'VLBW under 1500 g',f:'girls_weight_preterm-ihdp-vlbw'},
+   {t:'Head circumference, IHDP',s:'VLBW under 1500 g',f:'girls_head-circumference_preterm-ihdp-vlbw'}]},
+  {h:'Down syndrome',cards:[
+   {t:'Height and weight',s:'1-36 months',f:'girls_height-weight_down-syndrome_1-36mo'},
+   {t:'Height and weight',s:'2-18 years',f:'girls_height-weight_down-syndrome_2-18y'}]}
+ ],
+ boys:[
+  {h:'0-24 Months',cards:[
+   {t:'Length for age / Weight for age',s:'0-24 months',f:'boys_length-weight_0-24'},
+   {t:'Head circumference / Weight for length',s:'0-24 months',f:'boys_head-circumference-weight-for-length_0-24'}]},
+  {h:'2-20 Years',cards:[
+   {t:'Stature for age',s:'2-20 years · 2000 CDC 3rd-97th',f:'boys_stature-weight_2-20_3rd-97th'},
+   {t:'Stature for age',s:'2-20 years · 1977 NCHS 5th-95th',f:'boys_stature-weight_2-20_5th-95th'},
+   {t:'BMI for age',s:'2-20 years · 2000 CDC 3rd-97th',f:'boys_bmi_2-20_3rd-97th'},
+   {t:'BMI for age',s:'2-20 years · 1977 NCHS 5th-95th',f:'boys_bmi_2-20_5th-95th'},
+   {t:'Weight for stature',s:'2-20 years · 1977 NCHS 5th-95th',f:'boys_weight-for-stature_5th-95th'}]},
+  {h:'Preterm and newborn',cards:[
+   {t:'Weight for gestational age',s:'Newborn · 23-42 weeks',f:'boys_weight_neonatal_gestation'},
+   {t:'Length and head circumference',s:'Newborn · gestational age',f:'boys_length-head-circumference_neonatal_gestation'},
+   {t:'Fenton preterm chart',s:'Preterm · gestational age',f:'boys_preterm-fenton_gestation'},
+   {t:'Weight, IHDP',s:'VLBW under 1500 g',f:'boys_weight_preterm-ihdp-vlbw'},
+   {t:'Head circumference, IHDP',s:'VLBW under 1500 g',f:'boys_head-circumference_preterm-ihdp-vlbw'}]},
+  {h:'Down syndrome',cards:[
+   {t:'Height and weight',s:'1-36 months',f:'boys_height-weight_down-syndrome_1-36mo'},
+   {t:'Height and weight',s:'2-18 years',f:'boys_height-weight_down-syndrome_2-18y'}]}
+ ]
+};
+var gSex='girls';
 function growthSection(){
   setT('Growth charts',true);
-  var h='<div class="muted" style="margin:0 2px 9px;font-size:12px;font-weight:700">Charts from the reference book, exactly as printed. Boys and girls.</div>';
-  GROWTH_GROUPS.forEach(function(g){
-    h+='<div class="card"><div class="row"><b style="font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:#12313c">'+g.t+'</b><span class="muted" style="font-size:11px">'+g.n+'</span></div><div class="gph">chart images not added yet</div></div>';
+  var h='<div class="muted" style="margin:0 2px 9px;font-size:12px;font-weight:700">Charts from the reference book, exactly as printed. Tap a chart to open it full size.</div>';
+  h+='<div class="gseg"><button class="'+(gSex==='girls'?'on':'')+'" onclick="gSet(\'girls\')">GIRLS</button><button class="'+(gSex==='boys'?'on':'')+'" onclick="gSet(\'boys\')">BOYS</button></div>';
+  GROWTH[gSex].forEach(function(g){
+    h+='<div class="gsec">'+g.h+' <span style="font-weight:700;color:#8a7862">('+g.cards.length+')</span></div><div class="gch">';
+    g.cards.forEach(function(c){
+      h+='<button class="gc" onclick="gOpen(\''+c.f+'\',\''+c.t+'\')"><img loading="lazy" decoding="async" alt="" src="'+c.f+'.jpg?b=2"><span class="gt2">'+c.t+'</span><span class="gs">'+c.s+'</span></button>';
+    });
+    h+='</div>';
   });
   R(h);
 }
+function gSet(s){gSex=s;growthSection()}
+function gOpen(f,t){PALS_CARDS[99]={t:t,f:f};palsOpen(99)}
 
 function settingsLink(){
   var ok=false;
@@ -3164,7 +3221,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v75';
+window.CLINIC_BUILD='v76';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
