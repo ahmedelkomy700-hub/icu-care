@@ -821,7 +821,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (fromCamera) inp.capture = 'environment';
     inp.onchange = function () {
       var f = inp.files && inp.files[0];
-      if (!f) return;
+      if (!f) { try { if (window.__labNew) { window.__labNew = null; localStorage.removeItem('icu_labpend_v1'); } } catch (e) {} return; }
+      if (window.__labNew) { var LN = window.__labNew; window.__labNew = null; try { var pp = P(LN.pid); if (pp) { labOf(pp).push(LN.e); save(); labRender(LN.pid); } } catch (e) {} }
       if (window.__cropNext) { window.__cropNext = false; cropOpen(f, function (b) { savePhoto(b); }); return; }
       savePhoto(f);
     };
@@ -1231,6 +1232,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     addSignOutBtn();
     window.__cloudAuthed = true;
     try { if (window.clinicAuthed) window.clinicAuthed(); } catch (e) {}
+    try { var lp = JSON.parse(localStorage.getItem('icu_labpend_v1') || 'null'); if (lp && lp.at && !lp.fresh && (Date.now() - lp.at) < 1800000) { window.curPhVisitId = lp.visit; window.__labPend = { pid: lp.pid }; } } catch (e) {}
     refreshUI();
   }
 
@@ -2571,27 +2573,39 @@ function labSheetHtml(pid){
   return h;
 }
 function labFormHtml(pid){return ''}
+function labPhotoN(pid){var p=P(pid);if(!p)return 0;var n=0;labRows(p).forEach(function(r){n+=Android.photosFor(labKey(pid,r.id)).length});return n}
+function labLabel(pid){
+  var p=P(pid);if(!p)return '';
+  var rows=labRows(p),n=labPhotoN(pid);
+  var day=rows.length?(rows[0].date||labDay()):labDay();
+  return dEn(day)+' · '+(n?(n+(n===1?' photo':' photos')):(rows.length?'no photo yet':'Empty'));
+}
 function labCard(id){
   var p=P(id);if(!p)return'';
   var n=labRows(p).length;
-  return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+dEn(labDay())+' · '+(n?n+(n===1?' photo':' photos'):'Empty')+'</span></div>'+
+  return '<div class="card" id="labbox"><div class="row"><b>Lab sheet</b><span class="muted" id="labn">'+labLabel(id)+'</span></div>'+
     '<div id="lablist">'+labSheetHtml(id)+'</div>'+
     '<button class="b big" style="margin-top:10px;width:100%" onclick="labAddPhoto(\''+sq(id)+'\')">Add lab photo</button></div>';
 }
 function labRender(pid){
   var a=$('lablist');if(a)a.innerHTML=labSheetHtml(pid);
-  var c=$('labn');if(c){var p=P(pid),n=p?labRows(p).length:0;c.textContent=dEn(labDay())+' · '+(n?(n+(n===1?' photo':' photos')):'Empty')}
+  var c=$('labn');if(c){c.textContent=labLabel(pid)}
 }
 function labAdd(pid){}
 function labAddPhoto(pid){
   var p=P(pid);if(!p)return;
   var e={id:'lb'+uid(),date:labDay(),at:Date.now(),by:(window.myId?window.myId():''),byName:(window.myName?window.myName():'')};
-  labOf(p).push(e);save();labRender(pid);
-  labShot(pid,e.id,0);
+  /* the entry is created only after a photo is really picked, so a cancelled capture leaves nothing behind */
+  window.__labNew={pid:pid,e:e};
+  window.curPhPatientId=pid;window.curPhVisitId=labKey(pid,e.id);
+  window.__labPend={pid:pid};window.__cropNext=true;
+  try{localStorage.setItem('icu_labpend_v1',JSON.stringify({pid:pid,eid:e.id,visit:labKey(pid,e.id),at:Date.now(),fresh:1}))}catch(x){}
+  Android.gallery();
 }
 function labShot(pid,eid,cam){
   window.curPhPatientId=pid;window.curPhVisitId=labKey(pid,eid);
   window.__labPend={pid:pid};window.__cropNext=true;
+  try{localStorage.setItem('icu_labpend_v1',JSON.stringify({pid:pid,eid:eid,visit:labKey(pid,eid),at:Date.now()}))}catch(x){}
   if(cam)Android.camera();else Android.gallery();
 }
 function labDel(pid,id){
@@ -2738,7 +2752,7 @@ function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div cla
   if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
   if(b&&dayCur)b.innerHTML=thumbs(Android.photosFor('h:'+dayCur.pid),true)||none;
   var c=$('ph_pharm');if(c&&dayCur)c.innerHTML=thumbs(Android.photosFor('p:'+dayCur.pid+':'+dayCur.d),true)||none}
-window.onPhoto=function(id){if($('f_hist')){Android.photosFor('h:'+histPid).forEach(function(i){if(i!==id)Android.del(i)});histBox();return}if(window.__labPend){var L=window.__labPend;window.__labPend=null;labRender(L.pid);return}curPh.push(id);phBox()};
+window.onPhoto=function(id){if($('f_hist')){Android.photosFor('h:'+histPid).forEach(function(i){if(i!==id)Android.del(i)});histBox();return}if(window.__labPend){var L=window.__labPend;window.__labPend=null;try{localStorage.removeItem('icu_labpend_v1')}catch(e){}labRender(L.pid);return}curPh.push(id);phBox()};
 window.photoErr=function(m){if(m)alert(m)};
 function rmPhoto(id){if(!confirm('Delete this image?'))return;curPh=curPh.filter(function(x){return x!==id});Android.del(id);phBox()}
 function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vid||'';
@@ -3385,7 +3399,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v92';
+window.CLINIC_BUILD='v93';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
