@@ -1,5 +1,5 @@
-const CACHE = 'icu-v84';
-const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icu-pwa-192.png', 'icu-pwa-512.png'];
+const CACHE = 'icu-v85';
+const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icu-pwa-192.png', 'icu-pwa-512.png', 'bg_phone.jpg', 'bg_wide.jpg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
 });

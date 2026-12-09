@@ -106,7 +106,67 @@ button.b.s.tab:not([style*="opacity:.5"]){background:linear-gradient(160deg,#4aa
 
 
 
+
+<style id="v85">
+/* ---- photo background (approved) ---- */
+body{background:#dfe3e7 url("bg_phone.jpg") center center/cover no-repeat;background-attachment:fixed}
+@media (min-width:820px){body{background-image:url("bg_wide.jpg")}}
+/* ---- dark theme ---- */
+html.dark{color-scheme:dark}
+html.dark body{background:linear-gradient(rgba(7,12,16,.90),rgba(7,12,16,.95)),url("bg_phone.jpg") center center/cover no-repeat;background-attachment:fixed;color:#e6eef2}
+@media (min-width:820px){html.dark body{background:linear-gradient(rgba(7,12,16,.90),rgba(7,12,16,.95)),url("bg_wide.jpg") center center/cover no-repeat;background-attachment:fixed}}
+html.dark header{background:linear-gradient(90deg,#14405a 0%,#0d2b39 100%);box-shadow:0 6px 16px rgba(0,0,0,.55)}
+html.dark header button{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.28)}
+html.dark .card{background:rgba(24,33,39,.90);border:1px solid rgba(255,255,255,.09);box-shadow:0 8px 20px rgba(0,0,0,.45)}
+html.dark #pl .card{background:linear-gradient(160deg,rgba(32,43,50,.96),rgba(21,29,34,.94));border-color:rgba(255,255,255,.09);box-shadow:0 10px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}
+html.dark #pl .card b{color:#e9f2f6}
+html.dark #pl .card .muted{color:#9fb0ba}
+html.dark .muted{color:#9fb0ba}
+html.dark h3{color:#e9f2f6}
+html.dark label{color:#a9bac4}
+html.dark input,html.dark select,html.dark textarea{background:rgba(14,21,26,.92);color:#e9f2f6;border:1px solid rgba(255,255,255,.16);box-shadow:none}
+html.dark input::placeholder,html.dark textarea::placeholder{color:#7f929c}
+html.dark button.b{background:linear-gradient(160deg,#2c7ba6,#1d5b7c);box-shadow:0 6px 14px rgba(0,0,0,.45)}
+html.dark button.b.s{background:rgba(255,255,255,.10);color:#bfe0f2;border:1px solid rgba(255,255,255,.18);box-shadow:none}
+html.dark button.b.d{background:linear-gradient(160deg,#c4483a,#a02a1c);box-shadow:0 6px 14px rgba(0,0,0,.45)}
+html.dark button.b.s.tab{background:rgba(255,255,255,.08);color:#bfe0f2;border-color:rgba(255,255,255,.18)}
+html.dark .tag{background:rgba(255,255,255,.10);color:#8fd0f5;border:1px solid rgba(255,255,255,.16)}
+html.dark .tag.done{background:rgba(56,160,90,.20);color:#7fdc9b}
+html.dark .tag.cancel{background:rgba(200,80,64,.20);color:#f0a79c}
+html.dark .stat{color:#7cc4ec}
+html.dark .pills .pill{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);color:#9fb0ba;box-shadow:none}
+html.dark .pill b{color:#7cc4ec}
+html.dark .pill.off{background:rgba(255,255,255,.04);color:#6f8189}
+html.dark .pill.off b{color:#6f8189}
+html.dark .tile4{background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.05));border-color:rgba(255,255,255,.13);color:#dce8ee;box-shadow:0 10px 24px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06)}
+html.dark .pc{background:linear-gradient(160deg,rgba(32,43,50,.96),rgba(21,29,34,.94));border-color:rgba(255,255,255,.09)}
+html.dark .pc .pt{color:#e9f2f6}
+html.dark .gc{background:linear-gradient(160deg,rgba(32,43,50,.96),rgba(21,29,34,.94));border-color:rgba(255,255,255,.09);box-shadow:0 8px 18px rgba(0,0,0,.45)}
+html.dark .gc .gt2{color:#e9f2f6}
+html.dark .gc .gs{color:#9fb0ba}
+html.dark .gsec{color:#6fc2b8}
+html.dark .gseg button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#b9c8d0;box-shadow:none}
+html.dark .gseg button.on{background:linear-gradient(160deg,#14807f,#0f6466);color:#fff}
+html.dark .gph{background:repeating-linear-gradient(135deg,#232d33 0 10px,#1b2429 10px 20px);border-color:rgba(255,255,255,.16);color:#9fb0ba}
+html.dark .slink{color:#9fb0ba}
+html.dark .slink svg{stroke:#9fb0ba}
+html.dark #instcard{background:rgba(24,33,39,.90);border-color:rgba(255,255,255,.09);box-shadow:0 6px 14px rgba(0,0,0,.4)}
+html.dark #cloudStatus{background:#123c46}
+html.dark pre,html.dark .row b{color:#e6eef2}
+/* inline light panels used across screens */
+html.dark [style*="background:#fff"]{background:#1b2429!important}
+html.dark [style*="background:#fff4d6"]{background:#3a2f14!important;color:#f2dca6!important}
+html.dark [style*="background:#fff4e5"]{background:#3a2a17!important;color:#f2d3a0!important}
+html.dark [style*="background:#fff6f5"]{background:#3a1c19!important;color:#f0b4ac!important}
+html.dark [style*="border-bottom:1px solid #e6eeee"],html.dark [style*="border-bottom:1px solid #e"]{border-bottom-color:rgba(255,255,255,.12)!important}
+html.dark [style*="background:#fff8"],html.dark [style*="background:#fff9"],html.dark [style*="background:#fdf"]{background:rgba(30,40,46,.92)!important}
+html.dark [style*="color:#12313c"],html.dark [style*="color:#1b2b2c"],html.dark [style*="color:#3b2f24"]{color:#e6eef2!important}
+html.dark [style*="color:#8a7862"],html.dark [style*="color:#6b6257"],html.dark [style*="color:#7a6a58"]{color:#a3b2bb!important}
+html.dark [style*="color:#0f6466"],html.dark [style*="color:#2b7fc0"],html.dark [style*="color:#14807f"]{color:#7cc4ec!important}
+html.dark #pv img{background:#0b1114}
+html.dark #pv{background:rgba(3,6,8,.97)}
 </style></head><body>
+<script>try{if(localStorage.getItem("icu_theme")==="dark"){document.documentElement.className="dark";}}catch(e){}</script>
 
 <div id="cloudGate" style="display:none;position:fixed;inset:0;background:#0f8b8d;color:#fff;z-index:120;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
   <svg width="66" height="66" viewBox="0 0 64 64" aria-hidden="true" style="margin-bottom:6px"><circle cx="32" cy="32" r="31" fill="#ffffff" opacity="0.16"/><path d="M27.5 13h9v14.5H51v9H36.5V51h-9V36.5H13v-9h14.5z" fill="#ffffff"/></svg>
@@ -1913,9 +1973,6 @@ function gSet(s){gSex=s;growthSection()}
 function gOpen(f,t){PALS_CARDS[99]={t:t,f:f};palsOpen(99)}
 
 function settingsLink(){
-  var ok=false;
-  try{ ok=!!(window.isAdmin&&window.isAdmin()); }catch(e){ ok=false; }
-  if(!ok) return '';
   return '<div style="text-align:center;margin:0 0 6px"><button class="slink" onclick="go(settings)"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>SETTINGS</button></div>';
 }
 function homeFocusSearch(){var e=$('q');if(!e)return;try{e.scrollIntoView({block:'center'})}catch(x){}e.focus()}
@@ -2722,15 +2779,56 @@ function siWhen(iso){
     return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());
   }catch(e){return String(iso||'')}
 }
+function curTheme(){try{return localStorage.getItem('icu_theme')==='dark'?'dark':'sand'}catch(e){return 'sand'}}
+function applyTheme(t){
+  t=(t==='dark')?'dark':'sand';
+  try{localStorage.setItem('icu_theme',t)}catch(e){}
+  document.documentElement.className=(t==='dark')?'dark':'';
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',(t==='dark')?'#0d2b39':'#0f8b8d');
+  try{settings()}catch(e){}
+}
+function themeCard(){
+  var t=curTheme();
+  return '<div class="card"><b>Theme</b><div class="muted" style="margin:6px 0 10px">Saved on this device only. Each doctor picks their own.</div>'+
+    '<div class="gseg"><button class="'+(t==='sand'?'on':'')+'" onclick="applyTheme(\'sand\')">SAND</button><button class="'+(t==='dark'?'on':'')+'" onclick="applyTheme(\'dark\')">DARK</button></div></div>';
+}
+function pwCard(){
+  return '<div class="card"><b>Change password</b><div class="muted" style="margin:6px 0 10px">Changes the password of the account signed in on this device. No other doctor is touched.</div>'+
+    '<label>New password (at least 8 characters)</label><input type="password" id="pw1" autocomplete="new-password">'+
+    '<label>Repeat the new password</label><input type="password" id="pw2" autocomplete="new-password">'+
+    '<div id="pwmsg" class="muted" style="min-height:22px;margin:0 0 8px"></div>'+
+    '<button class="b big" onclick="doChangePw()">Save new password</button></div>';
+}
+function pwMsg(t,ok){var e=document.getElementById('pwmsg');if(!e)return;e.textContent=t||'';e.style.color=ok?'#2f9e5a':'#d05a4a';e.style.fontWeight='700'}
+async function doChangePw(){
+  var a=document.getElementById('pw1'),b=document.getElementById('pw2');
+  if(!a||!b)return;
+  var p1=a.value||'',p2=b.value||'';
+  if(p1.length<8){pwMsg('Use at least 8 characters.',false);return}
+  if(p1!==p2){pwMsg('The two passwords do not match.',false);return}
+  var sb=window.__sb;
+  if(!sb||!sb.auth){pwMsg('No connection. Try again.',false);return}
+  pwMsg('Saving...',true);
+  try{
+    var r=await sb.auth.updateUser({password:p1});
+    if(r&&r.error){pwMsg('Could not change it: '+(r.error.message||'error'),false);return}
+    a.value='';b.value='';
+    pwMsg('Password changed. Use the new one the next time you sign in.',true);
+  }catch(e){pwMsg('Could not change it. Try again.',false)}
+}
 function settings(){
-  if(!(window.isAdmin&&window.isAdmin())){alert('Only the clinic owner can see this.');return}
   setT('Settings',true);
+  var adm=false;try{adm=!!(window.isAdmin&&window.isAdmin())}catch(e){adm=false}
   var _b='width:100%;text-align:left;margin:0 0 8px;padding:14px 16px;font-size:16px';
-  R('<div class="card"><b>Clinic settings</b><div class="muted" style="margin:6px 0 12px">Only the clinic owner sees this screen.</div>'+
-    '<button class="b big" data-set="1" style="'+_b+'" onclick="go(backup)">Backup and Restore</button>'+
-    '<button class="b big" data-set="1" style="'+_b+'" onclick="go(fees)">Accounts</button>'+
-    '<button class="b big" data-set="1" style="'+_b+'" onclick="go(signins)">Sign-ins</button>'+
-    '</div>');
+  var h=themeCard()+pwCard();
+  if(adm){
+    h+='<div class="card"><b>Clinic settings</b><div class="muted" style="margin:6px 0 12px">Only the clinic owner sees this part.</div>'+
+      '<button class="b big" data-set="1" style="'+_b+'" onclick="go(backup)">Backup and Restore</button>'+
+      '<button class="b big" data-set="1" style="'+_b+'" onclick="go(fees)">Accounts</button>'+
+      '<button class="b big" data-set="1" style="'+_b+'" onclick="go(signins)">Sign-ins</button>'+
+      '</div>';
+  }
+  R(h);
 }
 function signins(){
   if(!(window.isAdmin&&window.isAdmin())){alert('Only the clinic owner can see this.');return}
@@ -3225,7 +3323,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v84';
+window.CLINIC_BUILD='v85';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
