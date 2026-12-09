@@ -109,8 +109,8 @@ button.b.s.tab:not([style*="opacity:.5"]){background:linear-gradient(160deg,#4aa
 
 <style id="v85">
 /* ---- photo background (approved) ---- */
-body{background:#dfe3e7 url("bg_phone.jpg") center center/cover no-repeat;background-attachment:fixed}
-@media (min-width:820px){body{background-image:url("bg_wide.jpg")}}
+body{background-color:#dfe3e7;background-image:linear-gradient(rgba(14,36,48,.42),rgba(14,36,48,.50)),url("bg_phone.jpg");background-position:center center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}
+@media (min-width:820px){body{background-image:linear-gradient(rgba(14,36,48,.42),rgba(14,36,48,.50)),url("bg_wide.jpg")}}
 /* ---- dark theme ---- */
 html.dark{color-scheme:dark}
 html.dark body{background:linear-gradient(rgba(7,12,16,.90),rgba(7,12,16,.95)),url("bg_phone.jpg") center center/cover no-repeat;background-attachment:fixed;color:#e6eef2}
@@ -165,6 +165,15 @@ html.dark [style*="color:#8a7862"],html.dark [style*="color:#6b6257"],html.dark 
 html.dark [style*="color:#0f6466"],html.dark [style*="color:#2b7fc0"],html.dark [style*="color:#14807f"]{color:#7cc4ec!important}
 html.dark #pv img{background:#0b1114}
 html.dark #pv{background:rgba(3,6,8,.97)}
+</style><style id="v86">
+/* sand mode only: darker photo so the counter cards, tiles and the SETTINGS link read clearly */
+html:not(.dark) .pill{background:rgba(255,255,255,.94);border-color:#fff;color:#4a4238;box-shadow:0 6px 16px rgba(15,35,45,.20)}
+html:not(.dark) .pill b{color:#1f6fa8}
+html:not(.dark) .pill.off{background:rgba(255,255,255,.72);color:#6b7280}
+html:not(.dark) .pill.off b{color:#6b7280}
+html:not(.dark) .tile4{background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(255,255,255,.50));border-color:rgba(255,255,255,.95);box-shadow:0 10px 24px rgba(15,35,45,.22)}
+html:not(.dark) .slink{background:rgba(255,255,255,.94);border-radius:999px;color:#12313c;padding:8px 14px;box-shadow:0 4px 14px rgba(15,35,45,.22)}
+html:not(.dark) .slink svg{stroke:#12313c}
 </style></head><body>
 <script>try{if(localStorage.getItem("icu_theme")==="dark"){document.documentElement.className="dark";}}catch(e){}</script>
 
@@ -3323,7 +3332,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v85';
+window.CLINIC_BUILD='v86';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
