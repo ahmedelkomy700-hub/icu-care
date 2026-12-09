@@ -1369,6 +1369,8 @@ function goBack(){
   return true;
 }
 window.addEventListener('popstate',function(){
+  var pv=document.getElementById('pv');
+  if(pv&&pv.classList&&pv.classList.contains('on')){palsCloseNow();return;}
   if(stack.length>1){stack.pop();try{stack[stack.length-1]()}catch(e){}}
 });
 try{history.replaceState({d:1},'')}catch(e){}
@@ -1888,8 +1890,12 @@ function palsOpen(i){
   img.style.width='0px';img.style.height='0px';var _h=document.getElementById('pvhint');if(c.f.indexOf('pals-')===0){if(_h)_h.textContent='Loading card…';img.removeAttribute('src');palsSigned(c.f).then(function(u){if(u){img.src=u;if(_h)_h.textContent='pinch or double-tap to zoom';}else if(_h){_h.textContent='Card image could not be loaded';}});}else{img.src=c.f+'.jpg?b=2';if(_h)_h.textContent='pinch or double-tap to zoom';}
   pvS=1;pvX=0;pvY=0;
   d.classList.add('on');document.body.style.overflow='hidden';
+  try{history.pushState({pv:1},'')}catch(e){}
 }
-function palsClose(){var d=document.getElementById('pv');if(d)d.classList.remove('on');document.body.style.overflow='';}
+function palsClose(){var st=null;try{st=history.state}catch(e){}
+  if(st&&st.pv){try{history.back();return}catch(e){}}
+  palsCloseNow();}
+function palsCloseNow(){var d=document.getElementById('pv');if(d)d.classList.remove('on');document.body.style.overflow='';}
 function pvFit(){
   var im=document.getElementById('pvimg');if(!im||!im.naturalWidth)return;
   var s=Math.min(window.innerWidth/im.naturalWidth,window.innerHeight/im.naturalHeight);
@@ -3338,7 +3344,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v90';
+window.CLINIC_BUILD='v91';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
