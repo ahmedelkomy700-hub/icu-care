@@ -1985,6 +1985,12 @@ function settingsLink(){
   return '<div style="text-align:center;margin:0 0 6px"><button class="slink" onclick="go(settings)"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>SETTINGS</button></div>';
 }
 function homeFocusSearch(){var e=$('q');if(!e)return;try{e.scrollIntoView({block:'center'})}catch(x){}e.focus()}
+function searchScreen(){
+  setT('Search',true);
+  R('<input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div>');
+  plist();
+  setTimeout(function(){var e=$('q');if(e){try{e.focus()}catch(x){}}},80);
+}
 function tile4(ic,lb,fn,c1,c2,gl){
   var I={user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/>',
          search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -1995,7 +2001,7 @@ function tile4(ic,lb,fn,c1,c2,gl){
 }
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','homeFocusSearch()','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+settingsLink());
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','go(searchScreen)','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+settingsLink());
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -2311,8 +2317,8 @@ function hasAllergy(p){
   return true;
 }
 function plist(){
-  if(!$('q')||!$('pl'))return;
-  var q=($('q').value||'').trim();
+  if(!$('pl'))return;
+  var q=(($('q')&&$('q').value)||'').trim();
   var l=db.patients.filter(function(p){
     if(window.isDeadRow&&window.isDeadRow('patients',p.id))return false;
     if(!!p.discharged!==archView)return false;
@@ -3332,7 +3338,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v89';
+window.CLINIC_BUILD='v90';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
