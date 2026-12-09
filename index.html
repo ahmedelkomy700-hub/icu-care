@@ -1927,7 +1927,7 @@ function tile4(ic,lb,fn,c1,c2,gl){
 }
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','homeFocusSearch()','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+settingsLink()+'<button class="fab" onclick="go(function(){patientForm()})">+ New patient</button>');
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','homeFocusSearch()','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+settingsLink());
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -3223,7 +3223,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v82';
+window.CLINIC_BUILD='v83';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
