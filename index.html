@@ -74,6 +74,26 @@ button.b.s.tab:not([style*="opacity:.5"]){background:linear-gradient(160deg,#4aa
 .tile4{display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 4px 8px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.54),rgba(255,255,255,.22));border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 24px rgba(70,50,25,.14),0 2px 6px rgba(70,50,25,.07),inset 0 1px 0 rgba(255,255,255,.95);font-family:inherit;font-size:10.5px;font-weight:700;line-height:1.2;color:#12313c;text-align:center}
 .tile4 .chip4{width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:0 8px 18px var(--glow),inset 0 1px 0 rgba(255,255,255,.65)}
 .tile4 .chip4 svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tiles4{grid-template-columns:repeat(2,1fr)}
+#setBtn{display:none!important}
+
+.tile4 span{text-transform:uppercase;letter-spacing:.45px}
+.slink{background:none;border:0;color:#7b8794;font-family:inherit;font-size:11px;font-weight:800;letter-spacing:1.3px;display:inline-flex;align-items:center;gap:6px;padding:8px 12px}
+.slink svg{width:15px;height:15px;stroke:#8a8f95;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.pc{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 8px 11px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.86),rgba(255,255,255,.66));border:1px solid rgba(255,255,255,.92);box-shadow:0 8px 18px rgba(70,50,25,.12),0 1px 3px rgba(70,50,25,.06);font-family:inherit}
+.pc .chip4{width:44px;height:44px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:0 8px 18px var(--glow),inset 0 1px 0 rgba(255,255,255,.65)}
+.pc .chip4 svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pc .pt{font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#12313c;text-align:center;line-height:1.3}
+.gph{margin-top:9px;height:150px;border-radius:12px;background:repeating-linear-gradient(135deg,#dcd9d4 0 10px,#d3cfc9 10px 20px);border:1px dashed rgba(120,110,100,.45);display:flex;align-items:center;justify-content:center;color:#6f675e;font-size:11px;font-weight:800;text-align:center;text-transform:uppercase;letter-spacing:.4px;padding:0 14px}
+#pv{position:fixed;inset:0;z-index:99999;background:rgba(8,12,16,.95);display:none;overflow:hidden;touch-action:none}
+#pv.on{display:block}
+#pv img{position:absolute;left:50%;top:50%;transform-origin:center center;will-change:transform;max-width:none;max-height:none;user-select:none;-webkit-user-drag:none;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#pvbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,0));z-index:2}
+#pvbar b{color:#fff;font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;flex:1;font-family:inherit}
+#pvx{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:10px;font-size:13px;font-weight:700;padding:6px 12px;font-family:inherit}
+#pvhint{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:rgba(255,255,255,.72);font-size:11px;font-weight:700;letter-spacing:.3px}
+
 
 </style></head><body>
 
@@ -1726,16 +1746,129 @@ function saveRem(){
 }
 
 /* HOME */
+
+var PALS_ICONS={
+ monitor:'<path d="M3 12h4l2-5 3 10 2-5h7"/>',
+ drop:'<path d="M12 3s6 6.2 6 10a6 6 0 01-12 0c0-3.8 6-10 6-10z"/>',
+ pill:'<rect x="3.2" y="8.6" width="17.6" height="6.8" rx="3.4" transform="rotate(-40 12 12)"/><path d="M9 9l6 6"/>',
+ ruler:'<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v3M15 8v3M19 8v3"/>',
+ down:'<path d="M12 4v8"/><path d="M8 9l4 4 4-4"/><path d="M4 19h16"/>',
+ up:'<path d="M12 20v-8"/><path d="M8 15l4-4 4 4"/><path d="M4 5h16"/>',
+ cycle:'<path d="M20 12a8 8 0 10-2.9 6.2"/><path d="M20 6v5h-5"/>',
+ zap:'<path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/>',
+ list:'<path d="M8 7h11M8 12h11M8 17h11"/><circle cx="4.6" cy="7" r="1.1"/><circle cx="4.6" cy="12" r="1.1"/><circle cx="4.6" cy="17" r="1.1"/>',
+ flow:'<rect x="3" y="4" width="7" height="5" rx="1.6"/><rect x="14" y="15" width="7" height="5" rx="1.6"/><path d="M6.5 9v5.5a2 2 0 002 2H14"/>',
+ book:'<path d="M4 6a2.5 2.5 0 012.5-2.5H19v17H6.5A2.5 2.5 0 014 18z"/><path d="M8 3.5v17"/>'
+};
+var PALS_CARDS=[
+ {t:'Normal vital signs',f:'pals-01-vital-signs',i:'monitor',c1:'#4aa3df',c2:'#2b7fc0',g:'rgba(43,127,192,.45)'},
+ {t:'Septic shock algorithm',f:'pals-02-septic-shock-1',i:'drop',c1:'#3fb8c4',c2:'#2b93a0',g:'rgba(43,150,165,.45)'},
+ {t:'Septic shock, second hour',f:'pals-03-septic-shock-2',i:'drop',c1:'#2fa9b8',c2:'#1f8794',g:'rgba(35,135,150,.42)'},
+ {t:'Drugs used in PALS (part 1)',f:'pals-04-drugs-1',i:'pill',c1:'#8b7cf6',c2:'#6a5ae0',g:'rgba(122,104,240,.45)'},
+ {t:'Drugs used in PALS (part 2)',f:'pals-05-drugs-2',i:'pill',c1:'#7a6cf0',c2:'#5a4bd0',g:'rgba(105,90,220,.42)'},
+ {t:'Length-based resuscitation tape',f:'pals-06-resuscitation-tape',i:'ruler',c1:'#f0a83c',c2:'#dd8a20',g:'rgba(220,145,35,.45)'},
+ {t:'Bradycardia with a pulse',f:'pals-07-bradycardia',i:'down',c1:'#4aa3df',c2:'#2b7fc0',g:'rgba(43,127,192,.42)'},
+ {t:'Tachycardia with a pulse',f:'pals-08-tachycardia',i:'up',c1:'#f2657a',c2:'#d94861',g:'rgba(215,70,95,.45)'},
+ {t:'Shock after ROSC',f:'pals-09-post-rosc-shock',i:'cycle',c1:'#3fbf7f',c2:'#2a9d63',g:'rgba(45,160,100,.45)'},
+ {t:'Cardiac arrest algorithm',f:'pals-10-cardiac-arrest',i:'zap',c1:'#e0574c',c2:'#c0392b',g:'rgba(190,60,45,.45)'},
+ {t:'Cardiac arrest doses',f:'pals-11-cardiac-arrest-doses',i:'list',c1:'#6f7b8a',c2:'#4d5865',g:'rgba(85,100,115,.40)'},
+ {t:'Systematic approach',f:'pals-12-systematic-approach',i:'book',c1:'#8b7cf6',c2:'#6a5ae0',g:'rgba(122,104,240,.42)'}
+];
+function palsIco(k){return '<svg viewBox="0 0 24 24">'+(PALS_ICONS[k]||'')+'</svg>'}
+function pals(){
+  setT('PALS CARDS',true);
+  var h='<div class="muted" style="margin:0 2px 9px;font-size:12px;font-weight:700">Reference cards, exactly as printed. Tap a card to open it full size.</div><div class="pgrid">';
+  PALS_CARDS.forEach(function(c,i){
+    h+='<button class="pc" onclick="palsOpen('+i+')"><span class="chip4" style="--c1:'+c.c1+';--c2:'+c.c2+';--glow:'+c.g+'">'+palsIco(c.i)+'</span><span class="pt">'+c.t+'</span></button>';
+  });
+  h+='</div>';
+  R(h);
+}
+var pvS=1,pvX=0,pvY=0,pvST=null,pvPT=null;
+function palsOpen(i){
+  var c=PALS_CARDS[i];if(!c)return;
+  var d=document.getElementById('pv');
+  if(!d){
+    d=document.createElement('div');d.id='pv';
+    d.innerHTML='<div id="pvbar"><b id="pvt"></b><button id="pvx">Close</button></div><img id="pvimg" alt=""><div id="pvhint">pinch or double-tap to zoom</div>';
+    document.body.appendChild(d);
+    document.getElementById('pvx').addEventListener('click',palsClose);
+    var im0=document.getElementById('pvimg');
+    im0.addEventListener('load',function(){pvFit();pvS=1;pvX=0;pvY=0;applyPV();});
+    d.addEventListener('touchstart',pvStart,{passive:false});
+    d.addEventListener('touchmove',pvMove,{passive:false});
+    d.addEventListener('touchend',pvEnd,{passive:false});
+    d.addEventListener('dblclick',pvDbl);
+    window.addEventListener('resize',function(){if(pvS<=1){pvFit();applyPV();}});
+  }
+  document.getElementById('pvt').textContent=c.t;
+  var img=document.getElementById('pvimg');
+  img.style.width='0px';img.style.height='0px';img.src=c.f+'.jpg';
+  pvS=1;pvX=0;pvY=0;
+  d.classList.add('on');document.body.style.overflow='hidden';
+}
+function palsClose(){var d=document.getElementById('pv');if(d)d.classList.remove('on');document.body.style.overflow='';}
+function pvFit(){
+  var im=document.getElementById('pvimg');if(!im||!im.naturalWidth)return;
+  var s=Math.min(window.innerWidth/im.naturalWidth,window.innerHeight/im.naturalHeight);
+  im.style.width=Math.round(im.naturalWidth*s)+'px';
+  im.style.height=Math.round(im.naturalHeight*s)+'px';
+}
+function applyPV(){
+  var im=document.getElementById('pvimg');if(!im)return;
+  im.style.transform='translate(-50%,-50%) translate('+pvX+'px,'+pvY+'px) scale('+pvS+')';
+}
+function pvClamp(){
+  var im=document.getElementById('pvimg');if(!im)return;
+  var w=im.clientWidth||im.naturalWidth,hh=im.clientHeight||im.naturalHeight;
+  var mx=Math.max(0,(w*pvS-window.innerWidth)/2),my=Math.max(0,(hh*pvS-window.innerHeight)/2);
+  pvX=Math.max(-mx,Math.min(mx,pvX));pvY=Math.max(-my,Math.min(my,pvY));
+}
+function pvStart(e){
+  if(e.touches.length===2){var a=e.touches[0],b=e.touches[1];pvPT={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),s:pvS};e.preventDefault();}
+  else if(e.touches.length===1){pvST={x:e.touches[0].clientX,y:e.touches[0].clientY,px:pvX,py:pvY};}
+}
+function pvMove(e){
+  if(e.touches.length===2&&pvPT){var a=e.touches[0],b=e.touches[1];var dd=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);pvS=Math.max(1,Math.min(6,pvPT.s*(dd/pvPT.d)));pvClamp();applyPV();e.preventDefault();}
+  else if(e.touches.length===1&&pvST&&pvS>1){pvX=pvST.px+(e.touches[0].clientX-pvST.x);pvY=pvST.py+(e.touches[0].clientY-pvST.y);pvClamp();applyPV();e.preventDefault();}
+}
+function pvEnd(e){
+  if(e.touches.length===0){pvPT=null;pvST=null;if(pvS<1.02){pvS=1;pvX=0;pvY=0;applyPV();}}
+  else if(e.touches.length===1&&pvPT){pvPT=null;pvST={x:e.touches[0].clientX,y:e.touches[0].clientY,px:pvX,py:pvY};}
+}
+function pvDbl(){pvS=pvS>1.05?1:2.6;pvX=0;pvY=0;pvClamp();applyPV();}
+
+var GROWTH_GROUPS=[
+ {t:'Day one to 24 months',n:'weight, length, head'},
+ {t:'2 to 20 years',n:'weight, height, BMI'}
+];
+function growthSection(){
+  setT('Growth charts',true);
+  var h='<div class="muted" style="margin:0 2px 9px;font-size:12px;font-weight:700">Charts from the reference book, exactly as printed. Boys and girls.</div>';
+  GROWTH_GROUPS.forEach(function(g){
+    h+='<div class="card"><div class="row"><b style="font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:#12313c">'+g.t+'</b><span class="muted" style="font-size:11px">'+g.n+'</span></div><div class="gph">chart images not added yet</div></div>';
+  });
+  R(h);
+}
+
+function settingsLink(){
+  var ok=false;
+  try{ ok=!!(window.isAdmin&&window.isAdmin()); }catch(e){ ok=false; }
+  if(!ok) return '';
+  return '<div style="text-align:center;margin:0 0 6px"><button class="slink" onclick="go(settings)"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>SETTINGS</button></div>';
+}
 function homeFocusSearch(){var e=$('q');if(!e)return;try{e.scrollIntoView({block:'center'})}catch(x){}e.focus()}
 function tile4(ic,lb,fn,c1,c2,gl){
   var I={user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/>',
          search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
-         gear:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>'};
+         gear:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>',
+         chart:'<path d="M3 12h4l2-5 3 10 2-5h7"/>',
+         book:'<path d="M4 6a2.5 2.5 0 012.5-2.5H19v17H6.5A2.5 2.5 0 014 18z"/><path d="M8 3.5v17"/>'};
   return '<button class="tile4" onclick="'+fn+'"><span class="chip4" style="--c1:'+c1+';--c2:'+c2+';--glow:'+gl+'"><svg viewBox="0 0 24 24">'+I[ic]+'</svg></span><span>'+lb+'</span></button>';
 }
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','homeFocusSearch()','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('gear','Settings','go(settings)','#f2657a','#d94861','rgba(215,70,95,.45)')+'</div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button>');
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','homeFocusSearch()','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+settingsLink()+'<button class="fab" onclick="go(function(){patientForm()})">+ New patient</button>');
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -3031,7 +3164,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v73';
+window.CLINIC_BUILD='v74';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
