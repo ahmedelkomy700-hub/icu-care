@@ -109,12 +109,12 @@ button.b.s.tab:not([style*="opacity:.5"]){background:linear-gradient(160deg,#4aa
 
 <style id="v85">
 /* ---- photo background (approved) ---- */
-body{background-color:#dfe3e7;background-image:linear-gradient(rgba(14,36,48,.42),rgba(14,36,48,.50)),url("bg_phone.jpg");background-position:center center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}
-@media (min-width:820px){body{background-image:linear-gradient(rgba(14,36,48,.42),rgba(14,36,48,.50)),url("bg_wide.jpg")}}
+html{background-color:#dfe3e7}body{background:transparent!important}body::before{content:"";position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(14,36,48,.42),rgba(14,36,48,.50)),url("bg_phone.jpg");background-position:center center;background-size:cover;background-repeat:no-repeat}
+@media (min-width:820px){body::before{background-image:linear-gradient(rgba(14,36,48,.42),rgba(14,36,48,.50)),url("bg_wide.jpg")}}
 /* ---- dark theme ---- */
 html.dark{color-scheme:dark}
-html.dark body{background:linear-gradient(rgba(7,12,16,.90),rgba(7,12,16,.95)),url("bg_phone.jpg") center center/cover no-repeat;background-attachment:fixed;color:#e6eef2}
-@media (min-width:820px){html.dark body{background:linear-gradient(rgba(7,12,16,.90),rgba(7,12,16,.95)),url("bg_wide.jpg") center center/cover no-repeat;background-attachment:fixed}}
+html.dark body{color:#e6eef2}html.dark body::before{background-image:linear-gradient(rgba(7,12,16,.90),rgba(7,12,16,.95)),url("bg_phone.jpg")}
+@media (min-width:820px){html.dark body::before{background-image:linear-gradient(rgba(7,12,16,.90),rgba(7,12,16,.95)),url("bg_wide.jpg")}}
 html.dark header{background:linear-gradient(90deg,#14405a 0%,#0d2b39 100%);box-shadow:0 6px 16px rgba(0,0,0,.55)}
 html.dark header button{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.28)}
 html.dark .card{background:rgba(24,33,39,.90);border:1px solid rgba(255,255,255,.09);box-shadow:0 8px 20px rgba(0,0,0,.45)}
@@ -3332,7 +3332,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v87';
+window.CLINIC_BUILD='v88';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
