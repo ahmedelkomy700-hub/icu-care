@@ -1140,6 +1140,57 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     askNotif: function () { try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
   };
 
+  /* ---------- old local data: never uploaded without an explicit, informed yes ---------- */
+  function devAcct(){ try{ return JSON.parse(localStorage.getItem('icu_dev_acct_v1')||'null'); }catch(e){ return null; } }
+  function legacyOwnerOK(){
+    var p=devAcct(), uid=myId(), cid=(member&&member.clinic_id)||null;
+    return !!(p&&p.uid&&uid&&p.uid===uid&&p.clinic&&cid&&p.clinic===cid);
+  }
+  function legacyPrompt(canUpload){
+    if(document.getElementById('lgBox'))return;
+    var d=db();
+    var pats=(d.patients||[]).filter(function(p){return !(window.isDeadRow&&window.isDeadRow('patients',p.id))});
+    var visits=(d.visits||[]).length;
+    var rows=pats.slice(0,20).map(function(p){return '<div style="padding:7px 0;border-bottom:1px solid rgba(0,0,0,.08);font-size:14px;text-align:left"><b>'+esc(p.name||'(no name)')+'</b>'+(p.code?' <span style="color:#6b6257">&middot; '+esc(String(p.code))+'</span>':'')+'</div>'}).join('');
+    var more=pats.length>20?'<div style="padding:8px 0;color:#6b6257;font-size:13px;text-align:left">and '+(pats.length-20)+' more</div>':'';
+    var list=pats.length?'<div style="max-height:32vh;overflow:auto;background:#fff;border-radius:12px;padding:4px 12px;margin:0 0 12px;border:1px solid rgba(0,0,0,.08)">'+rows+more+'</div>':'';
+    var note=canUpload
+      ?'<div style="color:#3b2f24;font-size:14px;margin:0 0 12px;text-align:left">Nothing has been uploaded. These are on this device only. Upload them only if they are real patients that belong to this clinic.</div>'
+      :'<div style="color:#3b2f24;font-size:14px;margin:0 0 12px;text-align:left">Nothing has been uploaded and nothing will be. This device was last signed in with a different account or a different clinic, so these records cannot be uploaded here. They stay on this device.</div>';
+    var box=document.createElement('div');
+    box.id='lgBox';
+    box.style.cssText='position:fixed;inset:0;z-index:400;background:rgba(10,20,26,.55);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto';
+    box.innerHTML='<div style="background:#fff;border-radius:18px;padding:16px;max-width:520px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center">'+
+      '<b style="font-size:17px;color:#12313c">Old records found on this device</b>'+
+      '<div style="color:#3b2f24;font-size:14px;margin:8px 0 10px">'+pats.length+' patient'+(pats.length===1?'':'s')+' and '+visits+' visit record'+(visits===1?'':'s')+'</div>'+
+      list+note+
+      '<button id="lgKeep" style="width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(160deg,#2b7fc0,#1d5b7c);color:#fff;font-weight:800;font-size:15px;margin:0 0 8px">Keep them on this device</button>'+
+      (canUpload?'<button id="lgUp" style="width:100%;padding:12px;border:1px solid rgba(0,0,0,.14);border-radius:14px;background:#fff;color:#a02a1c;font-weight:800;font-size:14px">Upload these '+pats.length+' patients to this clinic</button>':'')+
+      '</div>';
+    document.body.appendChild(box);
+    function close(){try{box.remove()}catch(e){}}
+    document.getElementById('lgKeep').addEventListener('click',close);
+    var up=document.getElementById('lgUp');
+    if(up){
+      var armed=false;
+      up.addEventListener('click',function(){
+        if(!armed){armed=true;up.textContent='Tap again to upload '+pats.length+' patients and '+visits+' visit records';up.style.background='#fdecea';return}
+        close();lsSet(K_SNAP,{});queueDiff();setStatus('Uploading old records');
+      });
+    }
+  }
+  function legacyCheck(online,total){
+    var d=db();
+    var localN=((d.patients||[]).length)+((d.visits||[]).length);
+    var pending=lsGet(K_OUT,[]).length;
+    if(!(online&&!total&&localN&&!localStorage.getItem('icu_migrated_v1'))){ if(!pending)lsSet(K_SNAP,currentSnap()); return; }
+    var canUpload=legacyOwnerOK();
+    lsSet(K_SNAP,currentSnap());
+    try{localStorage.setItem('icu_migrated_v1','1')}catch(e){}
+    try{legacyPrompt(canUpload)}catch(e){warn('legacy',e&&e.message)}
+  }
+  window.__legacyCheck=legacyCheck;window.__legacyPrompt=legacyPrompt;window.__legacyOwnerOK=legacyOwnerOK;
+
   /* ---------- boot ---------- */
   async function start() {
     var cached = lsGet(K_MEM, null);
@@ -1158,18 +1209,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     if (online) { try { await reconcilePatients(); } catch (e) { warn('reconcile', e && e.message); } }
     try { if (collapsePatientDupes()) { try { refreshUI(); } catch (e2) {} } } catch (e) { warn('collapse', e && e.message); }
-    /* first login on a device that still has the old app's data */
-    var localN = ((db().patients || []).length) + ((db().visits || []).length);
-    var pending = lsGet(K_OUT, []).length;
-    if (online && !total && localN && !localStorage.getItem('icu_migrated_v1')) {
-      var yes = false;
-      try { yes = confirm('Found old data on this device (' + localN + ' records). Upload it to the account so you can see it from any phone?'); } catch (e) {}
-      if (yes) { lsSet(K_SNAP, {}); queueDiff(); }
-      else { lsSet(K_SNAP, currentSnap()); }
-      try { localStorage.setItem('icu_migrated_v1', '1'); } catch (e) {}
-    } else if (!pending) {
-      lsSet(K_SNAP, currentSnap());
-    }
+    legacyCheck(online, total);
+    try { localStorage.setItem('icu_dev_acct_v1', JSON.stringify({ uid: myId(), clinic: (member && member.clinic_id) || null, at: Date.now() })); } catch (e) {}
     if (isSec()) {
       var dd = db(); dd.visits = []; dd.drugs = []; dd.vsched = [];
       /* keep only name + phone on a secretary device, whatever this phone had before */
@@ -3344,7 +3385,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v91';
+window.CLINIC_BUILD='v92';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
