@@ -65,6 +65,16 @@ button.b.s.tab:not([style*="opacity:.5"]){background:linear-gradient(160deg,#4aa
 #instcard .muted{display:none}
 #instcard b{flex:1;min-width:150px;font-size:15px}
 #instcard button.b.big{width:auto;margin:0;padding:8px 12px;font-size:14px;border-radius:12px}
+.pills{display:flex;gap:7px;margin:0 0 10px}
+.pill{flex:1;background:rgba(255,255,255,.80);border:1px solid rgba(255,255,255,.92);border-radius:12px;padding:7px 6px;text-align:center;box-shadow:0 6px 14px rgba(70,50,25,.10);font-family:inherit;font-size:11px;font-weight:700;line-height:1.2;color:#6b6257}
+.pill b{display:block;font-size:17px;color:#2b7fc0;line-height:1.15}
+.pill.off{background:rgba(255,255,255,.46);color:#8a8f95}
+.pill.off b{color:#8a8f95}
+.tiles4{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 10px}
+.tile4{display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 4px 8px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.54),rgba(255,255,255,.22));border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 24px rgba(70,50,25,.14),0 2px 6px rgba(70,50,25,.07),inset 0 1px 0 rgba(255,255,255,.95);font-family:inherit;font-size:10.5px;font-weight:700;line-height:1.2;color:#12313c;text-align:center}
+.tile4 .chip4{width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:0 8px 18px var(--glow),inset 0 1px 0 rgba(255,255,255,.65)}
+.tile4 .chip4 svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
 </style></head><body>
 
 <div id="cloudGate" style="display:none;position:fixed;inset:0;background:#0f8b8d;color:#fff;z-index:120;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
@@ -1716,9 +1726,16 @@ function saveRem(){
 }
 
 /* HOME */
+function homeFocusSearch(){var e=$('q');if(!e)return;try{e.scrollIntoView({block:'center'})}catch(x){}e.focus()}
+function tile4(ic,lb,fn,c1,c2,gl){
+  var I={user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/>',
+         search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+         gear:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>'};
+  return '<button class="tile4" onclick="'+fn+'"><span class="chip4" style="--c1:'+c1+';--c2:'+c2+';--glow:'+gl+'"><svg viewBox="0 0 24 24">'+I[ic]+'</svg></span><span>'+lb+'</span></button>';
+}
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button>');
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><input id="q" placeholder="Search by name" oninput="plist()"><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','homeFocusSearch()','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('gear','Settings','go(settings)','#f2657a','#d94861','rgba(215,70,95,.45)')+'</div><button class="fab" onclick="go(function(){patientForm()})">+ New patient</button>');
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -2054,9 +2071,11 @@ function archBar(){
   var vis=function(p){return !(window.isDeadRow&&window.isDeadRow('patients',p.id))};
   var n=db.patients.filter(function(p){return vis(p)&&!!p.discharged}).length;
   var a=db.patients.filter(function(p){return vis(p)&&!p.discharged}).length;
-  e.innerHTML='<div class="row" style="gap:8px;margin:0 0 8px">'+
-    '<button class="b s tab" style="flex:1;'+(archView?'opacity:.5':'')+'" onclick="archToggle(0)">Current patients ('+a+')</button>'+
-    '<button class="b s tab" style="flex:1;'+(archView?'':'opacity:.5')+'" onclick="archToggle(1)">Archive ('+n+')</button></div>'+
+  var rd=0;db.patients.forEach(function(p){if(!vis(p))return;remOf(p).forEach(function(r){if(!r.done&&r.due&&String(r.due).slice(0,10)===today())rd++})});
+  e.innerHTML='<div class="pills">'+
+    '<button class="pill'+(archView?' off':'')+'" onclick="archToggle(0)"><b>'+a+'</b>current</button>'+
+    '<button class="pill'+(archView?'':' off')+'" onclick="archToggle(1)"><b>'+n+'</b>archive</button>'+
+    '<div class="pill"><b>'+rd+'</b>reminders due today</div></div>'+
     (archView?'<div class="muted" style="margin:0 0 8px;font-size:13px">Transferred patients - all their data is kept. Tap a patient to open the file or return them.</div>':'');
 }
 function archToggle(v){archView=!!v;archBar();plist()}
@@ -3012,7 +3031,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v72';
+window.CLINIC_BUILD='v73';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
