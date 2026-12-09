@@ -1794,6 +1794,7 @@ function pals(){
   R(h);
 }
 var pvS=1,pvX=0,pvY=0,pvST=null,pvPT=null;
+function palsSigned(n){try{return sb.storage.from('pals').createSignedUrl(n+'.jpg',3600).then(function(r){return (r&&!r.error&&r.data&&r.data.signedUrl)?r.data.signedUrl:'';}).catch(function(){return '';});}catch(e){return Promise.resolve('');}}
 function palsOpen(i){
   var c=PALS_CARDS[i];if(!c)return;
   var d=document.getElementById('pv');
@@ -1812,7 +1813,7 @@ function palsOpen(i){
   }
   document.getElementById('pvt').textContent=c.t;
   var img=document.getElementById('pvimg');
-  img.style.width='0px';img.style.height='0px';img.src=c.f+'.jpg?b=2';
+  img.style.width='0px';img.style.height='0px';var _h=document.getElementById('pvhint');if(c.f.indexOf('pals-')===0){if(_h)_h.textContent='Loading card…';img.removeAttribute('src');palsSigned(c.f).then(function(u){if(u){img.src=u;if(_h)_h.textContent='pinch or double-tap to zoom';}else if(_h){_h.textContent='Card image could not be loaded';}});}else{img.src=c.f+'.jpg?b=2';if(_h)_h.textContent='pinch or double-tap to zoom';}
   pvS=1;pvX=0;pvY=0;
   d.classList.add('on');document.body.style.overflow='hidden';
 }
@@ -3221,7 +3222,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v78';
+window.CLINIC_BUILD='v79';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
