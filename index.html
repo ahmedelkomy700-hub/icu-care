@@ -2887,7 +2887,8 @@ function themeCard(){
     '<div class="gseg"><button class="'+(t==='sand'?'on':'')+'" onclick="applyTheme(\'sand\')">SAND</button><button class="'+(t==='dark'?'on':'')+'" onclick="applyTheme(\'dark\')">DARK</button></div></div>';
 }
 function pwCard(){
-  return '<div class="card"><b>Change password</b><div class="muted" style="margin:6px 0 10px">Changes the password of the account signed in on this device. No other doctor is touched.</div>'+
+  return '<div class="card"><b>Change password</b><div class="muted" style="margin:6px 0 10px">Changes the password of the account signed in on this device. No other doctor is touched. Your current password is asked for first.</div>'+
+    '<label>Current password</label><input type="password" id="pw0" autocomplete="current-password">'+
     '<label>New password (at least 8 characters)</label><input type="password" id="pw1" autocomplete="new-password">'+
     '<label>Repeat the new password</label><input type="password" id="pw2" autocomplete="new-password">'+
     '<div id="pwmsg" class="muted" style="min-height:22px;margin:0 0 8px"></div>'+
@@ -2895,21 +2896,39 @@ function pwCard(){
 }
 function pwMsg(t,ok){var e=document.getElementById('pwmsg');if(!e)return;e.textContent=t||'';e.style.color=ok?'#2f9e5a':'#d05a4a';e.style.fontWeight='700'}
 async function doChangePw(){
-  var a=document.getElementById('pw1'),b=document.getElementById('pw2');
-  if(!a||!b)return;
-  var p1=a.value||'',p2=b.value||'';
+  var z=document.getElementById('pw0'),a=document.getElementById('pw1'),b=document.getElementById('pw2');
+  if(!z||!a||!b)return;
+  var p0=z.value||'',p1=a.value||'',p2=b.value||'';
+  if(!p0){pwMsg('Enter the current password.',false);return}
   if(p1.length<8){pwMsg('Use at least 8 characters.',false);return}
   if(p1!==p2){pwMsg('The two passwords do not match.',false);return}
+  if(p1===p0){pwMsg('The new password must be different from the current one.',false);return}
   var sb=window.__sb;
   if(!sb||!sb.auth){pwMsg('No connection. Try again.',false);return}
-  pwMsg('Saving...',true);
+  pwMsg('Checking the current password...',true);
   try{
+    var u=null;
+    try{var gu=await sb.auth.getUser();u=(gu&&gu.data&&gu.data.user)||null}catch(e){}
+    var email=u&&u.email;
+    if(!email){pwMsg('Could not check the current password on this account.',false);return}
+    var v=await sb.auth.signInWithPassword({email:email,password:p0});
+    if(!v||v.error){
+      var vm=(v&&v.error&&v.error.message)||'';
+      pwMsg(/invalid login credentials/i.test(vm)?'The current password is not correct.':'Could not check the current password: '+(vm||'error'),false);
+      return;
+    }
+    pwMsg('Saving...',true);
     var r=await sb.auth.updateUser({password:p1});
-    if(r&&r.error){pwMsg('Could not change it: '+(r.error.message||'error'),false);return}
-    a.value='';b.value='';
+    if(r&&r.error){
+      var m=((r.error.code||'')+' '+(r.error.message||''));
+      if(/reauthenticat/i.test(m)){pwMsg('For security this needs a fresh sign-in. Sign out, sign back in, then change the password again.',false);return}
+      pwMsg('Could not change it: '+(r.error.message||'error'),false);return;
+    }
+    z.value='';a.value='';b.value='';
     pwMsg('Password changed. Use the new one the next time you sign in.',true);
   }catch(e){pwMsg('Could not change it. Try again.',false)}
 }
+
 function settings(){
   setT('Settings',true);
   var adm=false;try{adm=!!(window.isAdmin&&window.isAdmin())}catch(e){adm=false}
@@ -3417,7 +3436,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v96';
+window.CLINIC_BUILD='v97';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
