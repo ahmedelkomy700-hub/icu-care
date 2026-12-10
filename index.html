@@ -1931,7 +1931,7 @@ function pals(){
 var pvS=1,pvX=0,pvY=0,pvST=null,pvPT=null;
 function palsSigned(n){try{var _c=window.__sb;if(!_c)return Promise.resolve('');return _c.storage.from('pals').createSignedUrl(n+'.jpg',3600).then(function(r){return (r&&!r.error&&r.data&&r.data.signedUrl)?r.data.signedUrl:'';}).catch(function(){return '';});}catch(e){return Promise.resolve('');}}
 function palsOpen(i){
-  var c=PALS_CARDS[i];if(!c)return;
+  var c=(i&&typeof i==='object')?i:PALS_CARDS[i];if(!c)return;
   var d=document.getElementById('pv');
   if(!d){
     d=document.createElement('div');d.id='pv';
@@ -2046,7 +2046,7 @@ function growthSection(){
   R(h);
 }
 function gSet(s){gSex=s;growthSection()}
-function gOpen(f,t){PALS_CARDS[99]={t:t,f:f};palsOpen(99)}
+function gOpen(f,t){palsOpen({t:t,f:f})}
 
 function settingsLink(){
   return '<div style="text-align:center;margin:0 0 6px"><button class="slink" onclick="go(settings)"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>SETTINGS</button></div>';
@@ -3417,7 +3417,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v95';
+window.CLINIC_BUILD='v96';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
