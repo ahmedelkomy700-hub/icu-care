@@ -109,8 +109,8 @@ button.b.s.tab:not([style*="opacity:.5"]){background:linear-gradient(160deg,#4aa
 
 <style id="v85">
 /* ---- photo background (approved) ---- */
-html{background-color:#dfe3e7}body{background:transparent!important}body::before{content:"";position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(250,244,234,.80),rgba(245,235,218,.86)),url("bg_phone.jpg");background-position:center center;background-size:cover;background-repeat:no-repeat}
-@media (min-width:820px){body::before{background-image:linear-gradient(rgba(250,244,234,.80),rgba(245,235,218,.86)),url("bg_wide.jpg")}}
+html{background-color:#dfe3e7}body{background:transparent!important}body::before{content:"";position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(250,244,234,.72),rgba(245,235,218,.80)),url("bg_phone.jpg");background-position:center center;background-size:cover;background-repeat:no-repeat}
+@media (min-width:820px){body::before{background-image:linear-gradient(rgba(250,244,234,.72),rgba(245,235,218,.80)),url("bg_wide.jpg")}}
 /* ---- dark theme ---- */
 html.dark{color-scheme:dark}
 html.dark body{color:#e6eef2}html.dark body::before{background-image:linear-gradient(rgba(6,10,14,.58),rgba(6,10,14,.70)),url("bg_phone.jpg")}
@@ -184,14 +184,14 @@ html.dark .slink{color:#c9d7df!important}
 html.dark .slink svg{stroke:#c9d7df!important}
 html.dark #sync{color:#eef6fa!important}
 html.dark .muted,html.dark .gsec,html.dark .slink,html.dark #sync{text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.gseg button:nth-child(1){background:rgba(255,255,255,.74);border:1px solid #f0c3d3;color:#8d4a63;box-shadow:0 4px 12px rgba(200,140,165,.16)}
-.gseg button:nth-child(1).on{background:linear-gradient(160deg,#f9c9d9,#f0a6c0);border-color:#e38fae;color:#5d1e35;box-shadow:0 8px 18px rgba(226,150,178,.35)}
-.gseg button:nth-child(2){background:rgba(255,255,255,.74);border:1px solid #bdd8ec;color:#3f6480;box-shadow:0 4px 12px rgba(130,170,205,.16)}
-.gseg button:nth-child(2).on{background:linear-gradient(160deg,#c6e3f8,#a2cbee);border-color:#8bbde6;color:#12374f;box-shadow:0 8px 18px rgba(140,180,220,.35)}
-html.dark .gseg button:nth-child(1){background:rgba(255,255,255,.06);border-color:rgba(240,180,200,.30);color:#f3c3d3;box-shadow:none}
-html.dark .gseg button:nth-child(1).on{background:linear-gradient(160deg,#e39ab4,#cf7d9b);border-color:#eeb2c8;color:#3a1220;box-shadow:0 8px 18px rgba(0,0,0,.45)}
-html.dark .gseg button:nth-child(2){background:rgba(255,255,255,.06);border-color:rgba(160,200,230,.30);color:#bcd9ee;box-shadow:none}
-html.dark .gseg button:nth-child(2).on{background:linear-gradient(160deg,#a9d3f2,#8bbde6);border-color:#bcdcf5;color:#0e2d42;box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.gseg.gsex button:nth-child(1){background:rgba(255,255,255,.74);border:1px solid #f0c3d3;color:#8d4a63;box-shadow:0 4px 12px rgba(200,140,165,.16)}
+.gseg.gsex button:nth-child(1).on{background:linear-gradient(160deg,#f9c9d9,#f0a6c0);border-color:#e38fae;color:#5d1e35;box-shadow:0 8px 18px rgba(226,150,178,.35)}
+.gseg.gsex button:nth-child(2){background:rgba(255,255,255,.74);border:1px solid #bdd8ec;color:#3f6480;box-shadow:0 4px 12px rgba(130,170,205,.16)}
+.gseg.gsex button:nth-child(2).on{background:linear-gradient(160deg,#c6e3f8,#a2cbee);border-color:#8bbde6;color:#12374f;box-shadow:0 8px 18px rgba(140,180,220,.35)}
+html.dark .gseg.gsex button:nth-child(1){background:rgba(255,255,255,.06);border-color:rgba(240,180,200,.30);color:#f3c3d3;box-shadow:none}
+html.dark .gseg.gsex button:nth-child(1).on{background:linear-gradient(160deg,#e39ab4,#cf7d9b);border-color:#eeb2c8;color:#3a1220;box-shadow:0 8px 18px rgba(0,0,0,.45)}
+html.dark .gseg.gsex button:nth-child(2){background:rgba(255,255,255,.06);border-color:rgba(160,200,230,.30);color:#bcd9ee;box-shadow:none}
+html.dark .gseg.gsex button:nth-child(2).on{background:linear-gradient(160deg,#a9d3f2,#8bbde6);border-color:#bcdcf5;color:#0e2d42;box-shadow:0 8px 18px rgba(0,0,0,.45)}
 </style></head><body>
 <script>try{if(localStorage.getItem("icu_theme")==="dark"){document.documentElement.className="dark";}}catch(e){}</script>
 
@@ -2035,7 +2035,7 @@ var gSex='girls';
 function growthSection(){
   setT('Growth charts',true);
   var h='<div class="muted" style="margin:0 2px 9px;font-size:12px;font-weight:700">Charts from the reference book, exactly as printed. Tap a chart to open it full size.</div>';
-  h+='<div class="gseg"><button class="'+(gSex==='girls'?'on':'')+'" onclick="gSet(\'girls\')">GIRLS</button><button class="'+(gSex==='boys'?'on':'')+'" onclick="gSet(\'boys\')">BOYS</button></div>';
+  h+='<div class="gseg gsex"><button class="'+(gSex==='girls'?'on':'')+'" onclick="gSet(\'girls\')">GIRLS</button><button class="'+(gSex==='boys'?'on':'')+'" onclick="gSet(\'boys\')">BOYS</button></div>';
   GROWTH[gSex].forEach(function(g){
     h+='<div class="gsec">'+g.h+' <span style="font-weight:700;color:#8a7862">('+g.cards.length+')</span></div><div class="gch">';
     g.cards.forEach(function(c){
@@ -3417,7 +3417,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v94';
+window.CLINIC_BUILD='v95';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
