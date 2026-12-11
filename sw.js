@@ -1,4 +1,4 @@
-const CACHE = 'icu-v97';
+const CACHE = 'icu-v98';
 const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icu-pwa-192.png', 'icu-pwa-512.png', 'bg_phone.jpg', 'bg_wide.jpg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
@@ -14,15 +14,17 @@ self.addEventListener('fetch', (e) => {
   // Supabase API and storage calls always go to the network; never cached.
   if (!same) return;
   if (req.mode === 'navigate') {
+    // v98: show the saved page at once and refresh it in the background
+    const fresh = fetch(req).then((res) => {
+      if (res && res.ok) { caches.open(CACHE).then((c) => c.put('./index.html', res.clone())); }
+      return res;
+    }).catch(() => null);
+    e.waitUntil(fresh);
     e.respondWith((async () => {
-      try {
-        const res = await fetch(req);
-        const c = await caches.open(CACHE);
-        c.put('./index.html', res.clone());
-        return res;
-      } catch (err) {
-        return (await caches.match('./index.html')) || Response.error();
-      }
+      const hit = await caches.match('./index.html');
+      if (hit) return hit;
+      const res = await fresh;
+      return res || Response.error();
     })());
     return;
   }
