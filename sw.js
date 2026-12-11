@@ -1,7 +1,7 @@
-const CACHE = 'icu-v98';
+const CACHE = 'icu-v99';
 const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icu-pwa-192.png', 'icu-pwa-512.png', 'bg_phone.jpg', 'bg_wide.jpg'];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(new Request(f, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
   if (!same) return;
   if (req.mode === 'navigate') {
     // v98: show the saved page at once and refresh it in the background
-    const fresh = fetch(req).then((res) => {
+    const fresh = fetch(new Request(req, { cache: 'no-store' })).then((res) => {
       if (res && res.ok) { caches.open(CACHE).then((c) => c.put('./index.html', res.clone())); }
       return res;
     }).catch(() => null);
