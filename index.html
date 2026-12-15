@@ -2078,7 +2078,7 @@ function tile4(ic,lb,fn,c1,c2,gl){
 }
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','go(searchScreen)','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+calcLink()+settingsLink());
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','go(searchScreen)','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+calcLink()+gcsLink()+settingsLink());
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -3446,7 +3446,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v100';
+window.CLINIC_BUILD='v102';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
@@ -3489,7 +3489,10 @@ function calcHome(){
     + calcRow('Corrected calcium','Albumin-corrected total calcium (Payne 1973)','calcCa')
     + calcRow('Corrected sodium','Sodium corrected for high glucose (Katz 1973)','calcNa')
     + calcRow('eGFR - children','Revised bedside Schwartz, 1 to 18 years','calcEgfr')
-    + calcRow('Glasgow coma scale - children','Eye, verbal and motor, with age bands (BPNA 2001)','calcGcs'));
+    + calcRow('Free water deficit','Water deficit in hypernatraemia (Adrogue and Madias)','calcFwd')
+    + calcRow('Anion gap','With and without potassium','calcAg')
+    + calcRow('Sodium deficit','Sodium deficit in hyponatraemia (Adrogue and Madias)','calcNaDef')
+    + calcRow('Weight converter','kg to lb and lb to kg','calcWeight'));
 }
 function calcNum(id){var e=document.getElementById(id);var v=e?String(e.value).trim():'';if(!v)return null;var n=parseFloat(v.replace(',','.'));return isFinite(n)?n:null;}
 function calcOut(html){var e=document.getElementById('calcOut');if(e)e.innerHTML=html;}
@@ -3595,6 +3598,135 @@ function calcGcsRun(){
   var t=e+v+m;
   var band=t>=13?'Mild (13-15)':(t>=9?'Moderate (9-12)':'Severe (3-8)');
   calcResult(t,'/ 15',band,'Eye '+e+' + verbal '+v+' + motor '+m+' = '+t+'. Band: '+GCS_BANDS[gcsBand].label+'.');
+}
+
+
+/* fluids, electrolytes and weight: same calculators list */
+/* 5. Free water deficit - Adrogue & Madias 2000 */
+var FWD_F={
+  m_child:0.6, m_adult:0.6, m_elderly:0.5,
+  f_child:0.6, f_adult:0.5, f_elderly:0.45
+};
+var fwdSex='m', fwdAge='adult';
+function calcFwd(){
+  setT('Free water deficit',true);
+  var f=FWD_F[fwdSex+'_'+fwdAge];
+  R('<div class="card"><b>Sex</b><div class="gseg"><button class="'+(fwdSex==='m'?'on':'')+'" onclick="fwdSet(\'m\',\''+fwdAge+'\')">MALE</button><button class="'+(fwdSex==='f'?'on':'')+'" onclick="fwdSet(\'f\',\''+fwdAge+'\')">FEMALE</button></div>'
+    +'<b style="display:block;margin-top:14px">Age band</b><div class="gseg"><button class="'+(fwdAge==='child'?'on':'')+'" onclick="fwdSet(\''+fwdSex+'\',\'child\')">CHILD</button><button class="'+(fwdAge==='adult'?'on':'')+'" onclick="fwdSet(\''+fwdSex+'\',\'adult\')">ADULT</button><button class="'+(fwdAge==='elderly'?'on':'')+'" onclick="fwdSet(\''+fwdSex+'\',\'elderly\')">ELDERLY</button></div>'
+    +'<div class="muted" style="margin-top:10px;font-size:13px">Total body water used: <b>'+f+'</b> x weight ('+(fwdSex==='m'?'male':'female')+', '+fwdAge+').</div></div>'
+    +'<div class="card"><b>Inputs</b>'
+    +'<label>Weight (kg)</label><input id="fw_w" type="number" inputmode="decimal" step="any" placeholder="e.g. 70">'
+    +'<label>Current serum sodium (mmol/L)</label><input id="fw_na" type="number" inputmode="decimal" step="any" placeholder="e.g. 160">'
+    +'<label>Desired serum sodium (mmol/L)</label><input id="fw_d" type="number" inputmode="decimal" step="any" placeholder="e.g. 140">'
+    +'<button class="b big" onclick="calcFwdRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">Water deficit (L) = (fraction x weight in kg) x (current Na - desired Na) / desired Na</div>'
+    +calcSrc('Adrogue HJ, Madias NE. Hypernatremia. N Engl J Med 2000;342:1493-9. Total body water fractions as listed in the Merck Manual water deficit calculator (same equation): male under 65 and female under 18 use 0.6, female 18-65 uses 0.5, male 65 and over uses 0.5, female 65 and over uses 0.45. A child of either sex uses 0.6 here. This is a water deficit, not a rate: how fast to correct is a clinical decision, so no rate is given.')
+    +'</div>');
+}
+function fwdSet(s,a){fwdSex=s;fwdAge=a;calcFwd()}
+function calcFwdRun(){
+  var w=calcNum('fw_w'),na=calcNum('fw_na'),d=calcNum('fw_d');
+  if(w===null){calcErr('Enter the weight in kg.');return}
+  if(na===null){calcErr('Enter the current sodium in mmol/L.');return}
+  if(d===null){calcErr('Enter the desired sodium in mmol/L.');return}
+  if(w<1||w>250){calcErr('Weight looks out of range for kg. Check the unit.');return}
+  if(na<100||na>200||d<100||d>200){calcErr('Sodium looks out of range for mmol/L. Check the unit.');return}
+  if(d>=na){calcErr('The desired sodium must be lower than the current sodium for a water deficit.');return}
+  var f=FWD_F[fwdSex+'_'+fwdAge];
+  var tbw=f*w, def=tbw*(na-d)/d;
+  calcResult(def.toFixed(1),'L','','Free water deficit. Total body water '+tbw.toFixed(1)+' L ('+f+' x '+w+' kg). Worked: ('+f+' x '+w+') x ('+na+' - '+d+') / '+d+' = '+def.toFixed(2)+' L, about '+Math.round(def*1000)+' mL. Fraction used: '+f+' for '+(fwdSex==='m'?'male':'female')+' '+fwdAge+'.');
+}
+/* 6. Anion gap */
+function calcAg(){
+  setT('Anion gap',true);
+  R('<div class="card"><b>Inputs</b>'
+    +'<label>Sodium (mmol/L)</label><input id="ag_na" type="number" inputmode="decimal" step="any" placeholder="e.g. 140">'
+    +'<label>Potassium (mmol/L)</label><input id="ag_k" type="number" inputmode="decimal" step="any" placeholder="e.g. 4.5">'
+    +'<label>Chloride (mmol/L)</label><input id="ag_cl" type="number" inputmode="decimal" step="any" placeholder="e.g. 104">'
+    +'<label>Bicarbonate (mmol/L)</label><input id="ag_hco3" type="number" inputmode="decimal" step="any" placeholder="e.g. 24">'
+    +'<button class="b big" onclick="calcAgRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formulas</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">Without potassium: AG = Na - (Cl + HCO3), usual range 8 to 16 mmol/L<br>With potassium: AG = (Na + K) - (Cl + HCO3), usual range 12 to 20 mmol/L</div>'
+    +calcSrc('Emmett M, Narins RG. Clinical use of the anion gap. Medicine (Baltimore) 1977;56:38-54. Reference ranges: 12 +/- 4 mmol/L when potassium is included and 16 +/- 4 when it is not, as listed for the serum anion gap in Medscape (Anion Gap: Reference Range). Both results are shown because laboratories differ on whether potassium is included; the band is applied to each value with its own range.')
+    +'</div>');
+}
+function calcAgRun(){
+  var na=calcNum('ag_na'),k=calcNum('ag_k'),cl=calcNum('ag_cl'),h=calcNum('ag_hco3');
+  if(na===null){calcErr('Enter the sodium in mmol/L.');return}
+  if(k===null){calcErr('Enter the potassium in mmol/L.');return}
+  if(cl===null){calcErr('Enter the chloride in mmol/L.');return}
+  if(h===null){calcErr('Enter the bicarbonate in mmol/L.');return}
+  if(na<90||na>190||cl<50||cl>150||h<1||h>60||k<1||k>10){calcErr('One of the values looks out of range. Check the units (all mmol/L).');return}
+  var a1=na-(cl+h), a2=(na+k)-(cl+h);
+  var b1=a1<8?'Below the usual range':(a1>16?'Above the usual range':'Within the usual range (8-16)');
+  var b2=a2<12?'Below the usual range':(a2>20?'Above the usual range':'Within the usual range (12-20)');
+  calcOut('<div class="card" style="margin-top:12px"><div class="muted" style="font-size:12px;font-weight:700">RESULT</div>'
+    +'<div style="font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 2px">'+a1.toFixed(0)+' <span style="font-size:15px;font-weight:700">mmol/L</span></div>'
+    +'<div style="font-weight:700;margin-top:4px">Without potassium - '+b1+'</div>'
+    +'<div style="font-size:26px;font-weight:800;line-height:1.15;margin:12px 0 2px">'+a2.toFixed(1)+' <span style="font-size:15px;font-weight:700">mmol/L</span></div>'
+    +'<div style="font-weight:700;margin-top:4px">With potassium - '+b2+'</div>'
+    +'<div class="muted" style="margin-top:8px;font-size:13px;line-height:1.45">Worked without K: '+na+' - ('+cl+' + '+h+') = '+a1.toFixed(0)+'. With K: ('+na+' + '+k+') - ('+cl+' + '+h+') = '+a2.toFixed(1)+'.</div></div>');
+}
+/* 7. Sodium deficit - Adrogue & Madias 2000 */
+var NDF_F={m:0.6,f:0.5};
+var ndfSex='m';
+function calcNaDef(){
+  setT('Sodium deficit',true);
+  var f=NDF_F[ndfSex];
+  R('<div class="card"><b>Sex</b><div class="gseg"><button class="'+(ndfSex==='m'?'on':'')+'" onclick="ndfSet(\'m\')">MALE</button><button class="'+(ndfSex==='f'?'on':'')+'" onclick="ndfSet(\'f\')">FEMALE</button></div>'
+    +'<div class="muted" style="margin-top:10px;font-size:13px">Total body water used: <b>'+f+'</b> x weight ('+(ndfSex==='m'?'male':'female')+').</div></div>'
+    +'<div class="card"><b>Inputs</b>'
+    +'<label>Weight (kg)</label><input id="nd_w" type="number" inputmode="decimal" step="any" placeholder="e.g. 60">'
+    +'<label>Current serum sodium (mmol/L)</label><input id="nd_na" type="number" inputmode="decimal" step="any" placeholder="e.g. 120">'
+    +'<label>Desired serum sodium (mmol/L)</label><input id="nd_d" type="number" inputmode="decimal" step="any" placeholder="e.g. 135">'
+    +'<button class="b big" onclick="calcNaDefRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">Sodium deficit (mEq) = (fraction x weight in kg) x (desired Na - current Na)</div>'
+    +calcSrc('Adrogue HJ, Madias NE. Hyponatremia. N Engl J Med 2000;342:1581-9. Fractions as listed in the Merck Manual sodium deficit calculator (same equation): male 0.6, female 0.5. Elderly patients and children have lower or higher fractions in other tables, so check the fraction shown. This is a deficit, not a rate: how fast to correct is a clinical decision, so no rate is given.')
+    +'</div>');
+}
+function ndfSet(s){ndfSex=s;calcNaDef()}
+function calcNaDefRun(){
+  var w=calcNum('nd_w'),na=calcNum('nd_na'),d=calcNum('nd_d');
+  if(w===null){calcErr('Enter the weight in kg.');return}
+  if(na===null){calcErr('Enter the current sodium in mmol/L.');return}
+  if(d===null){calcErr('Enter the desired sodium in mmol/L.');return}
+  if(w<1||w>250){calcErr('Weight looks out of range for kg. Check the unit.');return}
+  if(na<100||na>200||d<100||d>200){calcErr('Sodium looks out of range for mmol/L. Check the unit.');return}
+  if(d<=na){calcErr('The desired sodium must be higher than the current sodium for a sodium deficit.');return}
+  var f=NDF_F[ndfSex], tbw=f*w, def=tbw*(d-na);
+  calcResult(def.toFixed(0),'mEq','','Sodium deficit. Total body water '+tbw.toFixed(1)+' L ('+f+' x '+w+' kg). Worked: ('+f+' x '+w+') x ('+d+' - '+na+') = '+def.toFixed(0)+' mEq. Fraction used: '+f+' for '+(ndfSex==='m'?'male':'female')+'.');
+}
+/* 8. Weight converter */
+function calcWeight(){
+  setT('Weight converter',true);
+  R('<div class="card"><b>Kilograms to pounds</b>'
+    +'<label>Weight (kg)</label><input id="wt_kg" type="number" inputmode="decimal" step="any" placeholder="e.g. 12.5">'
+    +'<button class="b big" onclick="calcWeightRun(\'kg\')">Convert</button></div>'
+    +'<div class="card"><b>Pounds to kilograms</b>'
+    +'<label>Weight (lb)</label><input id="wt_lb" type="number" inputmode="decimal" step="any" placeholder="e.g. 27.6">'
+    +'<button class="b big" onclick="calcWeightRun(\'lb\')">Convert</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">lb = kg x 2.20462<br>kg = lb / 2.20462</div>'
+    +calcSrc('The international avoirdupois pound is defined as exactly 0.45359237 kg (International yard and pound agreement, 1959), so 1 kg = 2.20462262 lb. Results are rounded to one decimal. No clinical interpretation applies to this one.')
+    +'</div>');
+}
+function calcWeightRun(dir){
+  if(dir==='kg'){
+    var k=calcNum('wt_kg');
+    if(k===null){calcErr('Enter the weight in kg.');return}
+    if(k<=0||k>400){calcErr('Weight looks out of range for kg.');return}
+    var lb=k*2.20462262;
+    calcResult(lb.toFixed(1),'lb','','Worked: '+k+' kg x 2.20462 = '+lb.toFixed(2)+' lb, rounded to '+lb.toFixed(1)+' lb.');
+  } else {
+    var p=calcNum('wt_lb');
+    if(p===null){calcErr('Enter the weight in lb.');return}
+    if(p<=0||p>900){calcErr('Weight looks out of range for lb.');return}
+    var kg=p/2.20462262;
+    calcResult(kg.toFixed(1),'kg','','Worked: '+p+' lb / 2.20462 = '+kg.toFixed(3)+' kg, rounded to '+kg.toFixed(1)+' kg.');
+  }
+}
+
+
+function gcsLink(){
+  return '<div style="text-align:center;margin:0 0 6px"><button class="slink" onclick="go(calcGcs)"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-4 3 8 2-4h6"/><circle cx="12" cy="12" r="9"/></svg>GLASGOW COMA SCALE</button></div>';
 }
 
 </script>
