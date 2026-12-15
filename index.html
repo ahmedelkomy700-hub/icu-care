@@ -265,10 +265,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function isAdmin() { return !!(member && member.is_admin); }
   function noVoice() { return !!(member && member.access_level === 'no_voice'); }
   function canDelPhoto(id) { var p = photos[id]; if (!p) return true; if (!myId()) return true; return isAdmin() || (p.owner_id || p.updated_by) === myId(); }
+  /* v110: every doctor account gets the same crop/rotate on any image; deleting stays owner-or-admin */
+  function canEditPhoto(id) { return !!(member && member.role === 'doctor'); }
   function canDelVoice(v) { if (!v) return false; if (isAdmin()) return true; if (v.owner) return v.owner === myId(); return !!v.by && v.by === ((session && session.user && session.user.email) || ''); }
   window.isDeadRow = function (t, id) { return t === 'patients' ? !patVisible(id) : isDead(t, id); };
   window.clinicPatVisible = patVisible;
-  window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '', edited: /_c|_e/.test(String(p.path || '')) } : null; };
+  window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canEditPhoto = canEditPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '', edited: /_c|_e/.test(String(p.path || '')) } : null; };
   /* ---------- sign-in log: owner sees who signed in, doctors cannot ---------- */
   function deviceLabel(ua) {
     ua = ua || '';
@@ -1028,7 +1030,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   async function photoEditOpen(id){
     var p=photos[id];if(!p)return;
-    if(!canDelPhoto(id)){alert('Only the doctor who added this photo, or the admin, can edit it');return}
+    if(window.canEditPhoto&&!window.canEditPhoto(id)){alert('Only a doctor account can edit photos');return}
     setStatus('Opening photo...');
     var d=await sb.storage.from('clinic-photos').download(p.path);
     setStatus('');
@@ -2809,11 +2811,12 @@ var MEDS=['Nasal spray','Inhalation','Montelukast','Steroid','Iron','Calcium','A
 var SYMS=['Rhinitis','Cough','Fever','Headache','Bleeding','LN swelling','Vomiting','Diarrhea','Skin rash','Crying','Constipation','Abd pain','Bone ache'];
 function chk(n,l,sel){sel=sel||[];return l.map(function(x,i){return '<label style="font-size:16px;color:#1b2b2c;margin-bottom:6px"><input type="checkbox" class="ck_'+n+'" value="'+i+'"'+(sel.indexOf(x)>-1?' checked':'')+' style="width:auto;margin:0 0 0 8px"> '+x+'</label>'}).join('')}
 function canPhoto(id){return window.canDelPhoto?window.canDelPhoto(id):true}
+function canEdit(id){return window.canEditPhoto?window.canEditPhoto(id):true}
 function canVoice(v){return window.canDelVoice?window.canDelVoice(v):true}
 function picked(n,l){var r=[];document.querySelectorAll('.ck_'+n).forEach(function(c){if(c.checked)r.push(l[+c.value])});return r}
 var curPh=[];
 function nameCap(id){var m=window.photoMeta?window.photoMeta(id):null;return m&&m.owner_name?'<div style="font-size:11px;color:#667;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(dispName('',m.owner_name))+'</div>':''}
-function thumbs(ids,del,edit){if(edit===undefined)edit=true;return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del&&canPhoto(id)?'<button class="b d" style="position:absolute;top:2px;right:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+(window.photoMeta&&window.photoMeta(id)&&window.photoMeta(id).edited?'<span style="position:absolute;left:2px;bottom:22px;background:#0f6466;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px">Edited</span>':'')+(edit&&canPhoto(id)?'<button class="b s" style="display:block;width:96px;margin-top:2px;padding:4px 0;font-size:12px" onclick="photoEditOpen(\''+id+'\')">Edit</button>':'')+nameCap(id)+'</div>'}).join('')}
+function thumbs(ids,del,edit){if(edit===undefined)edit=true;return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del&&canPhoto(id)?'<button class="b d" style="position:absolute;top:2px;right:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+(window.photoMeta&&window.photoMeta(id)&&window.photoMeta(id).edited?'<span style="position:absolute;left:2px;bottom:22px;background:#0f6466;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px">Edited</span>':'')+(edit&&canEdit(id)?'<button class="b s" style="display:block;width:96px;margin-top:2px;padding:4px 0;font-size:12px" onclick="photoEditOpen(\''+id+'\')">Edit</button>':'')+nameCap(id)+'</div>'}).join('')}
 function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">No images</div>';
   var none='<div class="muted">No images</div>',a=$('ph_day'),b=$('ph_h');
   if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
@@ -3485,7 +3488,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v109';
+window.CLINIC_BUILD='v110';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
