@@ -3446,7 +3446,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v102';
+window.CLINIC_BUILD='v103';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
@@ -3492,7 +3492,7 @@ function calcHome(){
     + calcRow('Free water deficit','Water deficit in hypernatraemia (Adrogue and Madias)','calcFwd')
     + calcRow('Anion gap','With and without potassium','calcAg')
     + calcRow('Sodium deficit','Sodium deficit in hyponatraemia (Adrogue and Madias)','calcNaDef')
-    + calcRow('Weight converter','kg to lb and lb to kg','calcWeight'));
+    + calcRow('Dose by weight','Arithmetic from your own mg/kg - no advice','calcDose'));
 }
 function calcNum(id){var e=document.getElementById(id);var v=e?String(e.value).trim():'';if(!v)return null;var n=parseFloat(v.replace(',','.'));return isFinite(n)?n:null;}
 function calcOut(html){var e=document.getElementById('calcOut');if(e)e.innerHTML=html;}
@@ -3695,35 +3695,48 @@ function calcNaDefRun(){
   var f=NDF_F[ndfSex], tbw=f*w, def=tbw*(d-na);
   calcResult(def.toFixed(0),'mEq','','Sodium deficit. Total body water '+tbw.toFixed(1)+' L ('+f+' x '+w+' kg). Worked: ('+f+' x '+w+') x ('+d+' - '+na+') = '+def.toFixed(0)+' mEq. Fraction used: '+f+' for '+(ndfSex==='m'?'male':'female')+'.');
 }
-/* 8. Weight converter */
-function calcWeight(){
-  setT('Weight converter',true);
-  R('<div class="card"><b>Kilograms to pounds</b>'
-    +'<label>Weight (kg)</label><input id="wt_kg" type="number" inputmode="decimal" step="any" placeholder="e.g. 12.5">'
-    +'<button class="b big" onclick="calcWeightRun(\'kg\')">Convert</button></div>'
-    +'<div class="card"><b>Pounds to kilograms</b>'
-    +'<label>Weight (lb)</label><input id="wt_lb" type="number" inputmode="decimal" step="any" placeholder="e.g. 27.6">'
-    +'<button class="b big" onclick="calcWeightRun(\'lb\')">Convert</button><div id="calcOut"></div></div>'
-    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">lb = kg x 2.20462<br>kg = lb / 2.20462</div>'
-    +calcSrc('The international avoirdupois pound is defined as exactly 0.45359237 kg (International yard and pound agreement, 1959), so 1 kg = 2.20462262 lb. Results are rounded to one decimal. No clinical interpretation applies to this one.')
+/* 8. Dose by weight - arithmetic only, no advice */
+var doseMode='dose';
+function calcDose(){
+  setT('Dose by weight',true);
+  R('<div class="card" style="background:#fff4d6"><b>Arithmetic only</b><div style="margin-top:6px;font-size:13px;line-height:1.5">This screen only does the arithmetic on the numbers you enter. It does not check the dose against any reference, does not apply a maximum, and gives no recommendation. The dose is your decision.</div></div>'
+    +'<div class="card"><b>Inputs</b>'
+    +'<label>Weight (kg)</label><input id="dw_w" type="number" inputmode="decimal" step="any">'
+    +'<label>Dose (mg/kg)</label><input id="dw_d" type="number" inputmode="decimal" step="any">'
+    +'<b style="display:block;margin-top:12px">That dose is</b><div class="gseg"><button class="'+(doseMode==='dose'?'on':'')+'" onclick="doseSet(\'dose\')">PER DOSE</button><button class="'+(doseMode==='day'?'on':'')+'" onclick="doseSet(\'day\')">PER DAY</button></div>'
+    +'<label>Number of doses per day (only if the dose above is per day)</label><input id="dw_n" type="number" inputmode="numeric" step="1">'
+    +'<label>Concentration (mg/mL) - optional</label><input id="dw_c" type="number" inputmode="decimal" step="any">'
+    +'<button class="b big" onclick="calcDoseRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7">Per dose: mg per dose = weight (kg) x dose (mg/kg)<br>Per day: mg per day = weight (kg) x dose (mg/kg)<br>mg per dose = mg per day / doses per day<br>Volume: mL = mg / concentration (mg/mL)</div>'
+    +calcSrc('No dose reference, no maximum and no suggested range is built into this screen. It does not know the drug, so it cannot check anything about it. Use it only to do the multiplication and division on numbers you have already decided.')
     +'</div>');
 }
-function calcWeightRun(dir){
-  if(dir==='kg'){
-    var k=calcNum('wt_kg');
-    if(k===null){calcErr('Enter the weight in kg.');return}
-    if(k<=0||k>400){calcErr('Weight looks out of range for kg.');return}
-    var lb=k*2.20462262;
-    calcResult(lb.toFixed(1),'lb','','Worked: '+k+' kg x 2.20462 = '+lb.toFixed(2)+' lb, rounded to '+lb.toFixed(1)+' lb.');
+function doseSet(m){doseMode=m;calcDose()}
+function calcDoseRun(){
+  var w=calcNum('dw_w'),d=calcNum('dw_d'),n=calcNum('dw_n'),c=calcNum('dw_c');
+  if(w===null){calcErr('Enter the weight in kg.');return}
+  if(d===null){calcErr('Enter the dose in mg/kg.');return}
+  if(w<=0||w>250){calcErr('Weight looks out of range for kg.');return}
+  if(d<=0||d>10000){calcErr('Dose looks out of range for mg/kg.');return}
+  var perDose=null,perDay=null,worked='';
+  if(doseMode==='day'){
+    if(n===null||n<1){calcErr('Enter the number of doses per day.');return}
+    if(n>12){calcErr('Number of doses per day looks out of range.');return}
+    perDay=w*d; perDose=perDay/n;
+    worked='Per day: '+w+' kg x '+d+' mg/kg = '+perDay.toFixed(1)+' mg per day. Per dose: '+perDay.toFixed(1)+' / '+n+' = '+perDose.toFixed(1)+' mg.';
   } else {
-    var p=calcNum('wt_lb');
-    if(p===null){calcErr('Enter the weight in lb.');return}
-    if(p<=0||p>900){calcErr('Weight looks out of range for lb.');return}
-    var kg=p/2.20462262;
-    calcResult(kg.toFixed(1),'kg','','Worked: '+p+' lb / 2.20462 = '+kg.toFixed(3)+' kg, rounded to '+kg.toFixed(1)+' kg.');
+    perDose=w*d;
+    if(n!==null&&n>0){ if(n>12){calcErr('Number of doses per day looks out of range.');return} perDay=perDose*n; }
+    worked='Per dose: '+w+' kg x '+d+' mg/kg = '+perDose.toFixed(1)+' mg.';
+    if(perDay!==null) worked+=' Per day: '+perDose.toFixed(1)+' x '+n+' = '+perDay.toFixed(1)+' mg.';
   }
+  var html='<div class="card" style="margin-top:12px"><div class="muted" style="font-size:12px;font-weight:700">RESULT</div>'
+    +'<div style="font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 2px">'+perDose.toFixed(1)+' <span style="font-size:15px;font-weight:700">mg per dose</span></div>'
+    +(perDay!==null?'<div style="font-weight:700;margin-top:2px">'+perDay.toFixed(1)+' mg per day</div>':'')
+    +(c!==null&&c>0?'<div style="font-size:24px;font-weight:800;margin-top:12px">'+(perDose/c).toFixed(2)+' <span style="font-size:14px;font-weight:700">mL per dose</span></div><div class="muted" style="font-size:13px">at '+c+' mg/mL</div>':'')
+    +'<div class="muted" style="margin-top:8px;font-size:13px;line-height:1.45">'+worked+(c!==null&&c>0?' Volume: '+perDose.toFixed(1)+' mg / '+c+' mg/mL = '+(perDose/c).toFixed(2)+' mL.':'')+'</div></div>';
+  calcOut(html);
 }
-
 
 function gcsLink(){
   return '<div style="text-align:center;margin:0 0 6px"><button class="slink" onclick="go(calcGcs)"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-4 3 8 2-4h6"/><circle cx="12" cy="12" r="9"/></svg>GLASGOW COMA SCALE</button></div>';
