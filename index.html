@@ -793,6 +793,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       try { if (window.learnNames) window.learnNames(); } catch (e0) {}
       var a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { refreshLater = true; return; }
+      /* v107: a patient form is open - re-rendering it here would throw away everything typed */
+      if (document.getElementById('f_name')) { return; }
+      /* v107: anything the user has typed into a field blocks the re-render, whatever screen it is */
+      try { if (document.querySelector('[data-typed="1"]')) { return; } } catch (e1) {}
       var y = window.scrollY || window.pageYOffset || 0;
       window.__keepY = y;
       if (window.stack && window.stack.length) window.stack[window.stack.length - 1]();
@@ -1290,6 +1294,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var oR = window.R;
       window.R = function (h) { oR(h); applyRole(); };
     } catch (e) { warn('wrap', e); }
+    document.addEventListener('input', function (ev) { try { var t = ev.target; if (t && t.tagName && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'file') t.setAttribute('data-typed', '1'); } catch (e0) {} }, true);
     document.addEventListener('focusout', function () { setTimeout(function () { if (refreshLater) { refreshLater = false; refreshUI(); } }, 400); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) flush(); });
     window.addEventListener('online', function () { flush(); });
@@ -2781,7 +2786,7 @@ function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div cla
   if(b&&dayCur)b.innerHTML=thumbs(Android.photosFor('h:'+dayCur.pid),true)||none;
   var c=$('ph_pharm');if(c&&dayCur)c.innerHTML=thumbs(Android.photosFor('p:'+dayCur.pid+':'+dayCur.d),true)||none}
 window.onPhoto=function(id){if($('f_hist')){Android.photosFor('h:'+histPid).forEach(function(i){if(i!==id)Android.del(i)});histBox();return}if(window.__labPend){var L=window.__labPend;window.__labPend=null;try{localStorage.removeItem('icu_labpend_v1')}catch(e){}labRender(L.pid);return}curPh.push(id);phBox()};
-window.photoErr=function(m){if(m)alert(m)};
+window.photoErr=function(m){if(!m)return;alert(document.getElementById('f_name')?m+' What you typed in the form is still there.':m)};
 function rmPhoto(id){if(!confirm('Delete this image?'))return;curPh=curPh.filter(function(x){return x!==id});Android.del(id);phBox()}
 function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vid||'';
   var p=P(pid);var v=vid?db.visits.find(function(x){return x.id===vid}):{date:today(),weight:'',height:'',temp:'',complaint:'',exam:'',diagnosis:'',rx:'',notes:'',next:'',fee:'',meds:[],medsOther:'',syms:[],symsOther:'',pos:'',labs:'',ill:'',hc:'',paid:''};
@@ -3446,7 +3451,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v106';
+window.CLINIC_BUILD='v107';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
