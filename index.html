@@ -3446,7 +3446,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v103';
+window.CLINIC_BUILD='v104';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
@@ -3492,7 +3492,9 @@ function calcHome(){
     + calcRow('Free water deficit','Water deficit in hypernatraemia (Adrogue and Madias)','calcFwd')
     + calcRow('Anion gap','With and without potassium','calcAg')
     + calcRow('Sodium deficit','Sodium deficit in hyponatraemia (Adrogue and Madias)','calcNaDef')
-    + calcRow('Dose by weight','Arithmetic from your own mg/kg - no advice','calcDose'));
+    + calcRow('Dose by weight','Arithmetic from your own mg/kg - no advice','calcDose')
+    + calcRow('Glucose infusion rate','Dextrose % and rate to GIR, and back','calcGir')
+    + calcRow('Body surface area','Mosteller, height and weight','calcBsa'));
 }
 function calcNum(id){var e=document.getElementById(id);var v=e?String(e.value).trim():'';if(!v)return null;var n=parseFloat(v.replace(',','.'));return isFinite(n)?n:null;}
 function calcOut(html){var e=document.getElementById('calcOut');if(e)e.innerHTML=html;}
@@ -3736,6 +3738,72 @@ function calcDoseRun(){
     +(c!==null&&c>0?'<div style="font-size:24px;font-weight:800;margin-top:12px">'+(perDose/c).toFixed(2)+' <span style="font-size:14px;font-weight:700">mL per dose</span></div><div class="muted" style="font-size:13px">at '+c+' mg/mL</div>':'')
     +'<div class="muted" style="margin-top:8px;font-size:13px;line-height:1.45">'+worked+(c!==null&&c>0?' Volume: '+perDose.toFixed(1)+' mg / '+c+' mg/mL = '+(perDose/c).toFixed(2)+' mL.':'')+'</div></div>';
   calcOut(html);
+}
+
+/* 9. Glucose infusion rate */
+var girMode='gir';
+function calcGir(){
+  setT('Glucose infusion rate',true);
+  var h='<div class="card" style="background:#fff4d6"><b>Arithmetic only</b><div style="margin-top:6px;font-size:13px;line-height:1.5">This screen only does the arithmetic on the numbers you enter. It does not recommend a glucose infusion rate or a fluid rate, does not check either against any reference, and applies no maximum. The target is your decision.</div></div>';
+  h+='<div class="card"><b>Direction</b><div class="gseg"><button class="'+(girMode==='gir'?'on':'')+'" onclick="girSet(\'gir\')">RATE TO GIR</button><button class="'+(girMode==='rate'?'on':'')+'" onclick="girSet(\'rate\')">GIR TO RATE</button></div></div>';
+  if(girMode==='gir'){
+    h+='<div class="card"><b>Inputs</b>'
+      +'<label>Dextrose concentration (%)</label><input id="gi_pct" type="number" inputmode="decimal" step="any" placeholder="">'
+      +'<label>Fluid rate (mL/hour)</label><input id="gi_rate" type="number" inputmode="decimal" step="any" placeholder="">'
+      +'<label>Weight (kg)</label><input id="gi_w" type="number" inputmode="decimal" step="any" placeholder="">'
+      +'<button class="b big" onclick="calcGirRun()">Calculate</button><div id="calcOut"></div></div>';
+  } else {
+    h+='<div class="card"><b>Inputs</b>'
+      +'<label>Target glucose infusion rate (mg/kg/min)</label><input id="gi_gir" type="number" inputmode="decimal" step="any" placeholder="">'
+      +'<label>Weight (kg)</label><input id="gi_w" type="number" inputmode="decimal" step="any" placeholder="">'
+      +'<label>Dextrose concentration (%)</label><input id="gi_pct" type="number" inputmode="decimal" step="any" placeholder="">'
+      +'<button class="b big" onclick="calcGirRun()">Calculate</button><div id="calcOut"></div></div>';
+  }
+  h+='<div class="card"><b>Formulas</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7">GIR (mg/kg/min) = (dextrose % x rate in mL/h) / (weight in kg x 6)<br>Rate (mL/h) = (GIR x weight in kg x 6) / dextrose %</div>'
+    +calcSrc('Where the 6 comes from: 1% dextrose is 10 mg/mL, so mg per hour = % x rate x 10; divide by weight for mg/kg/hour, then by 60 for minutes, which is the same as dividing by 6. Formula and worked derivation as in the Neonatology Clinical Care Unit (King Edward Memorial Hospital and Princess Margaret Hospital, Perth) neonatal formulas sheet, Formulas for Glucose and Metric Conversion: mg/hr = rate x glucose % x 1000 / 100, then divide by weight and by 60.')
+    +'</div>';
+  R(h);
+}
+function girSet(m){girMode=m;calcGir()}
+function calcGirRun(){
+  var pct=calcNum('gi_pct'),w=calcNum('gi_w');
+  if(w===null){calcErr('Enter the weight in kg.');return}
+  if(pct===null){calcErr('Enter the dextrose concentration in %.');return}
+  if(w<=0||w>250){calcErr('Weight looks out of range for kg.');return}
+  if(pct<=0||pct>70){calcErr('Dextrose looks out of range for %. Check the unit.');return}
+  if(girMode==='gir'){
+    var rate=calcNum('gi_rate');
+    if(rate===null){calcErr('Enter the fluid rate in mL/hour.');return}
+    if(rate<=0||rate>2000){calcErr('Rate looks out of range for mL/hour.');return}
+    var g=(pct*rate)/(w*6);
+    calcResult(g.toFixed(2),'mg/kg/min','','Worked: ('+pct+' % x '+rate+' mL/h) / ('+w+' kg x 6) = '+g.toFixed(2)+' mg/kg/min. Same as '+pct+' % at '+rate+' mL/h = '+(pct*rate*10).toFixed(0)+' mg/hour, divided by '+w+' kg and by 60 minutes.');
+  } else {
+    var t=calcNum('gi_gir');
+    if(t===null){calcErr('Enter the target glucose infusion rate in mg/kg/min.');return}
+    if(t<=0||t>30){calcErr('GIR looks out of range for mg/kg/min.');return}
+    var r=(t*w*6)/pct;
+    calcResult(r.toFixed(1),'mL/hour','','Worked: ('+t+' mg/kg/min x '+w+' kg x 6) / '+pct+' % = '+r.toFixed(1)+' mL/hour. At that rate the fluid delivers '+(pct*r*10).toFixed(0)+' mg of glucose per hour.');
+  }
+}
+/* 10. Body surface area - Mosteller */
+function calcBsa(){
+  setT('Body surface area',true);
+  R('<div class="card"><b>Inputs</b>'
+    +'<label>Height (cm)</label><input id="bs_h" type="number" inputmode="decimal" step="any" placeholder="">'
+    +'<label>Weight (kg)</label><input id="bs_w" type="number" inputmode="decimal" step="any" placeholder="">'
+    +'<button class="b big" onclick="calcBsaRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7">BSA (m2) = square root of (height in cm x weight in kg / 3600)</div>'
+    +calcSrc('Mosteller RD. Simplified calculation of body-surface area. N Engl J Med 1987;317:1098. Height in cm and weight in kg, which is what the 3600 constant assumes. It is an estimate from height and weight only, not a measurement.')
+    +'</div>');
+}
+function calcBsaRun(){
+  var h=calcNum('bs_h'),w=calcNum('bs_w');
+  if(h===null){calcErr('Enter the height in cm.');return}
+  if(w===null){calcErr('Enter the weight in kg.');return}
+  if(h<20||h>250){calcErr('Height looks out of range for cm. Check the unit.');return}
+  if(w<0.3||w>300){calcErr('Weight looks out of range for kg. Check the unit.');return}
+  var b=Math.sqrt(h*w/3600);
+  calcResult(b.toFixed(2),'m2','','Worked: square root of ('+h+' cm x '+w+' kg / 3600) = square root of '+(h*w/3600).toFixed(4)+' = '+b.toFixed(3)+' m2.');
 }
 
 function gcsLink(){
