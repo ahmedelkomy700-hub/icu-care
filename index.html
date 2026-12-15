@@ -3446,7 +3446,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v105';
+window.CLINIC_BUILD='v106';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
@@ -3638,35 +3638,41 @@ function calcFwdRun(){
   calcResult(def.toFixed(1),'L','','Free water deficit. Total body water '+tbw.toFixed(1)+' L ('+f+' x '+w+' kg). Worked: ('+f+' x '+w+') x ('+na+' - '+d+') / '+d+' = '+def.toFixed(2)+' L, about '+Math.round(def*1000)+' mL. Fraction used: '+f+' for '+(fwdSex==='m'?'male':'female')+' '+fwdAge+'.');
 }
 /* 6. Anion gap */
+function agFmt(v){var s=v.toFixed(2);if(s.indexOf('.')>-1){s=s.replace(/0+$/,'').replace(/\.$/,'')}return s}
 function calcAg(){
   setT('Anion gap',true);
   R('<div class="card"><b>Inputs</b>'
-    +'<label>Sodium (mmol/L)</label><input id="ag_na" type="number" inputmode="decimal" step="any" placeholder="e.g. 140">'
-    +'<label>Potassium (mmol/L)</label><input id="ag_k" type="number" inputmode="decimal" step="any" placeholder="e.g. 4.5">'
-    +'<label>Chloride (mmol/L)</label><input id="ag_cl" type="number" inputmode="decimal" step="any" placeholder="e.g. 104">'
-    +'<label>Bicarbonate (mmol/L)</label><input id="ag_hco3" type="number" inputmode="decimal" step="any" placeholder="e.g. 24">'
+    +'<label>Sodium (mmol/L)</label><input id="ag_na" type="number" inputmode="decimal" step="any">'
+    +'<label>Potassium (mmol/L) - optional, leave blank to skip it</label><input id="ag_k" type="number" inputmode="decimal" step="any">'
+    +'<label>Chloride (mmol/L)</label><input id="ag_cl" type="number" inputmode="decimal" step="any">'
+    +'<label>Bicarbonate (mmol/L)</label><input id="ag_hco3" type="number" inputmode="decimal" step="any">'
     +'<button class="b big" onclick="calcAgRun()">Calculate</button><div id="calcOut"></div></div>'
-    +'<div class="card"><b>Formulas</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">Without potassium: AG = Na - (Cl + HCO3), usual range 8 to 16 mmol/L<br>With potassium: AG = (Na + K) - (Cl + HCO3), usual range 12 to 20 mmol/L</div>'
-    +calcSrc('Emmett M, Narins RG. Clinical use of the anion gap. Medicine (Baltimore) 1977;56:38-54. Reference ranges: 12 +/- 4 mmol/L when potassium is included and 16 +/- 4 when it is not, as listed for the serum anion gap in Medscape (Anion Gap: Reference Range). Both results are shown because laboratories differ on whether potassium is included; the band is applied to each value with its own range.')
+    +'<div class="card"><b>Formulas</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7">Without potassium: AG = Na - (Cl + HCO3)<br>With potassium: AG = (Na + K) - (Cl + HCO3)</div>'
+    +'<div style="margin-top:12px;font-size:13px;line-height:1.55"><b>The normal range depends on the laboratory and the assay.</b> Use the reference interval printed on your own lab report; that is the one that applies to this number.</div>'
+    +'<div class="muted" style="margin-top:8px;font-size:13px;line-height:1.55">Ranges often quoted historically, for reference only and not a verdict on the number above: 8 to 16 mmol/L without potassium, 12 to 20 mmol/L with potassium.</div>'
+    +calcSrc('Emmett M, Narins RG. Clinical use of the anion gap. Medicine (Baltimore) 1977;56:38-54. The historical ranges are the ones listed for the serum anion gap on Medscape: 16 +/- 4 mmol/L when potassium is included, which is 12 to 20, and 12 +/- 4 when it is not, which is 8 to 16. Laboratories and assays differ, so the interval printed on the report is the one that applies.')
     +'</div>');
 }
 function calcAgRun(){
   var na=calcNum('ag_na'),k=calcNum('ag_k'),cl=calcNum('ag_cl'),h=calcNum('ag_hco3');
   if(na===null){calcErr('Enter the sodium in mmol/L.');return}
-  if(k===null){calcErr('Enter the potassium in mmol/L.');return}
   if(cl===null){calcErr('Enter the chloride in mmol/L.');return}
   if(h===null){calcErr('Enter the bicarbonate in mmol/L.');return}
-  if(na<90||na>190||cl<50||cl>150||h<1||h>60||k<1||k>10){calcErr('One of the values looks out of range. Check the units (all mmol/L).');return}
-  var a1=na-(cl+h), a2=(na+k)-(cl+h);
-  var b1=a1<8?'Below the usual range':(a1>16?'Above the usual range':'Within the usual range (8-16)');
-  var b2=a2<12?'Below the usual range':(a2>20?'Above the usual range':'Within the usual range (12-20)');
-  calcOut('<div class="card" style="margin-top:12px"><div class="muted" style="font-size:12px;font-weight:700">RESULT</div>'
-    +'<div style="font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 2px">'+a1.toFixed(0)+' <span style="font-size:15px;font-weight:700">mmol/L</span></div>'
-    +'<div style="font-weight:700;margin-top:4px">Without potassium - '+b1+'</div>'
-    +'<div style="font-size:26px;font-weight:800;line-height:1.15;margin:12px 0 2px">'+a2.toFixed(1)+' <span style="font-size:15px;font-weight:700">mmol/L</span></div>'
-    +'<div style="font-weight:700;margin-top:4px">With potassium - '+b2+'</div>'
-    +'<div class="muted" style="margin-top:8px;font-size:13px;line-height:1.45">Worked without K: '+na+' - ('+cl+' + '+h+') = '+a1.toFixed(0)+'. With K: ('+na+' + '+k+') - ('+cl+' + '+h+') = '+a2.toFixed(1)+'.</div></div>');
+  if(na<90||na>190||cl<50||cl>150||h<1||h>60){calcErr('One of the values looks out of range. Check the units (all mmol/L).');return}
+  if(k!==null&&(k<1||k>10)){calcErr('Potassium looks out of range for mmol/L. Check the unit, or leave it blank.');return}
+  var a1=na-(cl+h);
+  var html='<div class="card" style="margin-top:12px"><div class="muted" style="font-size:12px;font-weight:700">RESULT WITHOUT POTASSIUM</div>'
+    +'<div style="font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 2px">'+agFmt(a1)+' <span style="font-size:15px;font-weight:700">mmol/L</span></div>'
+    +'<div class="muted" style="margin-top:8px;font-size:13px;line-height:1.45">Worked: '+agFmt(na)+' - ('+agFmt(cl)+' + '+agFmt(h)+') = '+agFmt(a1)+' mmol/L.</div></div>';
+  if(k!==null){
+    var a2=(na+k)-(cl+h);
+    html+='<div class="card" style="margin-top:10px"><div class="muted" style="font-size:12px;font-weight:700">RESULT WITH POTASSIUM</div>'
+      +'<div style="font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 2px">'+agFmt(a2)+' <span style="font-size:15px;font-weight:700">mmol/L</span></div>'
+      +'<div class="muted" style="margin-top:8px;font-size:13px;line-height:1.45">Worked: ('+agFmt(na)+' + '+agFmt(k)+') - ('+agFmt(cl)+' + '+agFmt(h)+') = '+agFmt(a2)+' mmol/L.</div></div>';
+  }
+  calcOut(html);
 }
+
 /* 7. Sodium deficit - Adrogue & Madias 2000 */
 var NDF_F={m:0.6,f:0.5};
 var ndfSex='m';
