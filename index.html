@@ -855,8 +855,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var f = inp.files && inp.files[0];
       if (!f) { try { if (window.__labNew) { window.__labNew = null; localStorage.removeItem('icu_labpend_v1'); } } catch (e) {} return; }
       if (window.__labNew) { var LN = window.__labNew; window.__labNew = null; try { var pp = P(LN.pid); if (pp) { labOf(pp).push(LN.e); save(); labRender(LN.pid); } } catch (e) {} }
-      if (window.__cropNext) { window.__cropNext = false; cropOpen(f, function (b) { savePhoto(b); }); return; }
-      savePhoto(f);
+      /* v108: every image, wherever it is uploaded, opens the same preview/crop/rotate screen first */
+      window.__cropNext = false;
+      cropOpen(f, function (b) { savePhoto(b); });
     };
     inp.click();
   }
@@ -1032,12 +1033,45 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var d=await sb.storage.from('clinic-photos').download(p.path);
     setStatus('');
     if(d.error||!d.data){alert('Could not open the photo');return}
-    var visit=p.visit_id||'';
     var url=URL.createObjectURL(d.data);
-    cropOpen(url,function(blob){
-      if(/^l:/.test(visit))window.__labPend={pid:visit.split(':')[1]};
-      savePhoto(blob,{visit_id:visit,mark:'_c'});
-    });
+    cropOpen(url,function(blob){ photoEditSave(id,blob,url); });
+  }
+  async function photoEditSave(id,blob,url){
+    var p=photos[id];if(!p){try{URL.revokeObjectURL(url)}catch(e){}return}
+    try{
+      setStatus('Saving the edited photo...');
+      var big=await shrink(blob,1280,0.75), small=await shrink(blob,220,0.7);
+      var u1=await sb.storage.from('clinic-photos').upload(p.path,big.blob,{contentType:'image/jpeg',upsert:true});
+      if(u1.error)throw u1.error;
+      var u2=await sb.storage.from('clinic-photos').upload(p.thumb_path||p.path,small.blob,{contentType:'image/jpeg',upsert:true});
+      if(u2.error)throw u2.error;
+      var row={w:big.w,h:big.h,bytes:big.blob.size,updated_at:new Date().toISOString()};
+      var up=await sb.from('photos').update(row).eq('id',id);
+      if(up.error)throw up.error;
+      photos[id]=Object.assign({},p,row);
+      if(thumbs[id]){try{URL.revokeObjectURL(thumbs[id])}catch(e){}}
+      thumbs[id]=URL.createObjectURL(small.blob);
+      try{var imgs=document.querySelectorAll('img[data-id="'+id+'"]');for(var i=0;i<imgs.length;i++){imgs[i].src=thumbs[id];}}catch(e2){}
+      setStatus('');
+    }catch(e){
+      setStatus('');
+      alert('Could not save the edited photo. The original is unchanged.');
+    }finally{try{URL.revokeObjectURL(url)}catch(e3){}}
+  }
+  async function photoView(id){
+    var p=photos[id];if(!p)return;
+    var w=document.createElement('div');w.id='phview';
+    w.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:9600;background:rgba(8,18,20,.97);display:flex;flex-direction:column;color:#fff';
+    w.innerHTML='<div style="display:flex;align-items:center;gap:8px;padding:10px"><b style="flex:1;font-size:15px">Photo</b><button class="b s" id="pv_edit" style="padding:8px 12px">Edit</button><button class="b s" id="pv_close" style="padding:8px 12px">Close</button></div><div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px"><img id="pv_img" alt="" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px"></div>';
+    document.body.appendChild(w);
+    var img=document.getElementById('pv_img');
+    try{img.src=thumbs[id]||Android.thumb(id)||''}catch(e){}
+    document.getElementById('pv_close').onclick=function(){try{w.remove()}catch(e){}};
+    document.getElementById('pv_edit').onclick=function(){try{w.remove()}catch(e){} photoEditOpen(id)};
+    try{
+      var d=await sb.storage.from('clinic-photos').download(p.path);
+      if(!d.error&&d.data){img.src=URL.createObjectURL(d.data)}
+    }catch(e){}
   }
   window.cropOpen=cropOpen;window.cropClose=cropClose;window.photoEditOpen=photoEditOpen;
 
@@ -1132,14 +1166,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       try { var r = await sb.storage.from('clinic-photos').createSignedUrl(path, 600); return r.error ? '' : r.data.signedUrl; } catch (e) { return ''; }
     },
     delFile: async function (path) { try { await sb.storage.from('clinic-photos').remove([path]); } catch (e) {} },
-    view: async function (id) {
+    view: function (id) { photoView(id); },
+    del: async function (id, force) {
       var p = photos[id]; if (!p) return;
-      var r = await sb.storage.from('clinic-photos').createSignedUrl(p.path, 120);
-      if (!r.error && r.data) window.open(r.data.signedUrl, '_blank');
-    },
-    del: async function (id) {
-      var p = photos[id]; if (!p) return;
-      if (!canDelPhoto(id)) return;
+      if (!force && !canDelPhoto(id)) return;
       delete photos[id];
       try {
         await sb.from('photos').update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', id);
@@ -2553,11 +2583,11 @@ function savePatient(id){
 }
 function delPatient(id){
   var _t=prompt('To delete this patient and their whole file, type DELETE in capitals. This cannot be undone.'); if(_t!=='DELETE')return;
-  var _q=lsGet('icu_delq_v1',{})||{}; _q[id]=1; lsSet('icu_delq_v1',_q);
+  var _q={};try{_q=JSON.parse(localStorage.getItem('icu_delq_v1')||'{}')||{}}catch(e0){} _q[id]=1;try{localStorage.setItem('icu_delq_v1',JSON.stringify(_q))}catch(e0){}
   db.patients=db.patients.filter(function(p){return p.id!==id});
-  db.visits.filter(function(v){return v.pid===id}).forEach(function(v){(v.photos||[]).forEach(function(i){Android.del(i)})});db.visits=db.visits.filter(function(v){return v.pid!==id});
+  db.visits.filter(function(v){return v.pid===id}).forEach(function(v){(v.photos||[]).forEach(function(i){Android.del(i,true)})});db.visits=db.visits.filter(function(v){return v.pid!==id});
   db.appts=db.appts.filter(function(v){return v.pid!==id});
-  Android.photosWithPrefix('h:'+id).concat(Android.photosWithPrefix('d:'+id+':')).concat(Android.photosWithPrefix('p:'+id+':')).concat(Android.photosWithPrefix('l:'+id+':')).forEach(function(i){Android.del(i)});
+  Android.photosWithPrefix('h:'+id).concat(Android.photosWithPrefix('d:'+id+':')).concat(Android.photosWithPrefix('p:'+id+':')).concat(Android.photosWithPrefix('l:'+id+':')).forEach(function(i){Android.del(i,true)});
   db.voices.filter(function(v){return v.pid===id}).forEach(function(v){Android.delFile(v.path)});
   db.voices=db.voices.filter(function(v){return v.pid!==id});db.dayrecs=db.dayrecs.filter(function(v){return v.pid!==id});db.tasks=db.tasks.filter(function(v){return v.pid!==id});
   save();stack=[home];go(patients);
@@ -2779,7 +2809,7 @@ function canVoice(v){return window.canDelVoice?window.canDelVoice(v):true}
 function picked(n,l){var r=[];document.querySelectorAll('.ck_'+n).forEach(function(c){if(c.checked)r.push(l[+c.value])});return r}
 var curPh=[];
 function nameCap(id){var m=window.photoMeta?window.photoMeta(id):null;return m&&m.owner_name?'<div style="font-size:11px;color:#667;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(dispName('',m.owner_name))+'</div>':''}
-function thumbs(ids,del,edit){return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del&&canPhoto(id)?'<button class="b d" style="position:absolute;top:2px;right:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+(window.photoMeta&&window.photoMeta(id)&&window.photoMeta(id).edited?'<span style="position:absolute;left:2px;bottom:22px;background:#0f6466;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px">Edited</span>':'')+(edit&&canPhoto(id)?'<button class="b s" style="display:block;width:96px;margin-top:2px;padding:4px 0;font-size:12px" onclick="photoEditOpen(\''+id+'\')">Edit</button>':'')+nameCap(id)+'</div>'}).join('')}
+function thumbs(ids,del,edit){if(edit===undefined)edit=true;return ids.map(function(id){return '<div style="position:relative;display:inline-block;margin:4px"><img data-id="'+id+'" src="'+(window.Android&&Android.thumb?Android.thumb(id):'')+'" onclick="Android.view(\''+id+'\')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bcd;background:#dde">'+(del&&canPhoto(id)?'<button class="b d" style="position:absolute;top:2px;right:2px;padding:0 8px;font-size:18px" onclick="rmPhoto(\''+id+'\')">×</button>':'')+(window.photoMeta&&window.photoMeta(id)&&window.photoMeta(id).edited?'<span style="position:absolute;left:2px;bottom:22px;background:#0f6466;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px">Edited</span>':'')+(edit&&canPhoto(id)?'<button class="b s" style="display:block;width:96px;margin-top:2px;padding:4px 0;font-size:12px" onclick="photoEditOpen(\''+id+'\')">Edit</button>':'')+nameCap(id)+'</div>'}).join('')}
 function phBox(){var e=$('phbox');if(e)e.innerHTML=thumbs(curPh,true)||'<div class="muted">No images</div>';
   var none='<div class="muted">No images</div>',a=$('ph_day'),b=$('ph_h');
   if(a&&dayCur)a.innerHTML=thumbs(Android.photosFor('d:'+dayCur.pid+':'+dayCur.d),true)||none;
@@ -3451,7 +3481,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v107';
+window.CLINIC_BUILD='v108';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
