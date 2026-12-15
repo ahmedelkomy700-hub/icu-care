@@ -2078,7 +2078,7 @@ function tile4(ic,lb,fn,c1,c2,gl){
 }
 function home(){
   setT('Pediatric ICU',false);
-  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','go(searchScreen)','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+settingsLink());
+  R(installCard()+bioBanner()+remBanner()+'<div id="arb"></div><div id="pl"></div><div class="tiles4">'+tile4('user','New patient','go(function(){patientForm()})','#8b7cf6','#6a5ae0','rgba(122,104,240,.45)')+tile4('search','Search','go(searchScreen)','#4aa3df','#2b7fc0','rgba(43,127,192,.45)')+tile4('chart','Growth','go(growthSection)','#3fbf7f','#2a9d63','rgba(45,160,100,.45)')+tile4('book','PALS Cards','go(pals)','#f0a83c','#dd8a20','rgba(220,145,35,.45)')+'</div>'+calcLink()+settingsLink());
   archBar();plist();
 }
 var chartDirty=false,chartT=null;
@@ -3446,7 +3446,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v99';
+window.CLINIC_BUILD='v100';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
@@ -3471,5 +3471,131 @@ window.CLINIC_BUILD='v99';
     },1500);
   });
 })();
+</script>
+<script>
+/* ---- clinical calculators ---- */
+function calcLink(){
+  return '<div style="text-align:center;margin:0 0 6px"><button class="slink" onclick="go(calcHome)"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h1.5M12 11h1.5M16 11h.5M8 15h1.5M12 15h1.5M16 15h.5M8 18h5.5"/></svg>CALCULATORS</button></div>';
+}
+function calcSrc(t){
+  return '<div class="muted" style="margin-top:10px;font-size:12px;line-height:1.45">'+t+'</div>';
+}
+function calcRow(t,s,fn){
+  return '<button class="card" style="display:block;width:100%;text-align:left;margin:0 0 10px" onclick="go('+fn+')"><b style="font-size:16px">'+t+'</b><div class="muted" style="margin-top:4px">'+s+'</div></button>';
+}
+function calcHome(){
+  setT('Calculators',true);
+  R('<div class="muted" style="margin:0 2px 10px;font-size:12px;font-weight:700">Bedside calculations. Nothing typed here is saved, on this phone or online.</div>'
+    + calcRow('Corrected calcium','Albumin-corrected total calcium (Payne 1973)','calcCa')
+    + calcRow('Corrected sodium','Sodium corrected for high glucose (Katz 1973)','calcNa')
+    + calcRow('eGFR - children','Revised bedside Schwartz, 1 to 18 years','calcEgfr')
+    + calcRow('Glasgow coma scale - children','Eye, verbal and motor, with age bands (BPNA 2001)','calcGcs'));
+}
+function calcNum(id){var e=document.getElementById(id);var v=e?String(e.value).trim():'';if(!v)return null;var n=parseFloat(v.replace(',','.'));return isFinite(n)?n:null;}
+function calcOut(html){var e=document.getElementById('calcOut');if(e)e.innerHTML=html;}
+function calcErr(t){calcOut('<div class="card" style="background:#fdecea"><b style="color:#a02a1c">'+t+'</b></div>');}
+function calcResult(main,unit,band,note){
+  calcOut('<div class="card" style="margin-top:12px"><div class="muted" style="font-size:12px;font-weight:700">RESULT</div>'
+    +'<div style="font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 2px">'+main+' <span style="font-size:15px;font-weight:700">'+unit+'</span></div>'
+    +(band?'<div style="font-weight:700;margin-top:4px">'+band+'</div>':'')
+    +(note?'<div class="muted" style="margin-top:6px;font-size:13px;line-height:1.45">'+note+'</div>':'')
+    +'</div>');
+}
+/* 1. Corrected calcium - Payne 1973 */
+function calcCa(){
+  setT('Corrected calcium',true);
+  R('<div class="card"><b>Inputs</b>'
+    +'<label>Total serum calcium (mg/dL)</label><input id="ca_v" type="number" inputmode="decimal" step="any" placeholder="e.g. 8.0">'
+    +'<label>Serum albumin (g/dL)</label><input id="ca_a" type="number" inputmode="decimal" step="any" placeholder="e.g. 2.0">'
+    +'<button class="b big" onclick="calcCaRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">Corrected Ca (mg/dL) = measured Ca + 0.8 x (4.0 - albumin in g/dL)<br>Corrected Ca (mmol/L) = Ca + 0.02 x (40 - albumin in g/L)</div>'
+    +calcSrc('Payne RB, Little AJ, Williams RB, Milner JR. Interpretation of serum calcium in patients with abnormal serum proteins. Br Med J 1973;4:643-6. Reference range used for the band: 8.5-10.5 mg/dL.')
+    +'</div>');
+}
+function calcCaRun(){
+  var v=calcNum('ca_v'),a=calcNum('ca_a');
+  if(v===null){calcErr('Enter the total calcium in mg/dL.');return}
+  if(a===null){calcErr('Enter the albumin in g/dL.');return}
+  if(v<1||v>20){calcErr('Calcium looks out of range for mg/dL. Check the unit.');return}
+  if(a<1||a>6){calcErr('Albumin looks out of range for g/dL. Check the unit.');return}
+  var c=v+0.8*(4.0-a), si=c*0.2495;
+  var band=c<8.5?'Below the usual range - corrected hypocalcaemia':(c>10.5?'Above the usual range - corrected hypercalcaemia':'Within the usual range (8.5-10.5 mg/dL)');
+  calcResult(c.toFixed(1),'mg/dL',band,'Corrected value '+si.toFixed(2)+' mmol/L. Worked: '+v+' + 0.8 x (4.0 - '+a+') = '+c.toFixed(1)+'. Uses albumin 4.0 g/dL as the reference, as in the Payne equation.');
+}
+/* 2. Corrected sodium - Katz 1973 */
+function calcNa(){
+  setT('Corrected sodium',true);
+  R('<div class="card"><b>Inputs</b>'
+    +'<label>Serum sodium (mmol/L)</label><input id="na_v" type="number" inputmode="decimal" step="any" placeholder="e.g. 130">'
+    +'<label>Serum glucose (mg/dL)</label><input id="na_g" type="number" inputmode="decimal" step="any" placeholder="e.g. 600">'
+    +'<button class="b big" onclick="calcNaRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">Corrected Na (mmol/L) = measured Na + 0.016 x (glucose in mg/dL - 100)</div>'
+    +calcSrc('Katz MA. Hyperglycemia-induced hyponatremia: calculation of expected serum sodium depression. N Engl J Med 1973;289:843-4. This is the 1.6 mmol/L per 100 mg/dL convention. Hillier et al. (Am J Med 1999) later proposed 0.024 (2.4 mmol/L per 100 mg/dL) for glucose above 400 mg/dL; both values are shown below so the convention is never hidden. Glucose must be in mg/dL here; 100 mg/dL = 5.6 mmol/L.')
+    +'</div>');
+}
+function calcNaRun(){
+  var v=calcNum('na_v'),g=calcNum('na_g');
+  if(v===null){calcErr('Enter the sodium in mmol/L.');return}
+  if(g===null){calcErr('Enter the glucose in mg/dL.');return}
+  if(v<90||v>190){calcErr('Sodium looks out of range for mmol/L. Check the unit.');return}
+  if(g<20||g>1500){calcErr('Glucose looks out of range for mg/dL. Check the unit.');return}
+  var k=v+0.016*(g-100), h=v+0.024*(g-100);
+  var band=k<135?'Below the usual range - corrected hyponatraemia':(k>145?'Above the usual range - corrected hypernatraemia':'Within the usual range (135-145 mmol/L)');
+  calcResult(k.toFixed(1),'mmol/L',band,'Katz correction. Worked: '+v+' + 0.016 x ('+g+' - 100) = '+k.toFixed(1)+'. With the Hillier factor (0.024) the same inputs give '+h.toFixed(1)+' mmol/L. The band is applied to the Katz value.');
+}
+/* 3. Paediatric eGFR - revised bedside Schwartz 2009 */
+function calcEgfr(){
+  setT('eGFR - children',true);
+  R('<div class="card"><b>Inputs</b>'
+    +'<label>Height (cm)</label><input id="eg_h" type="number" inputmode="decimal" step="any" placeholder="e.g. 100">'
+    +'<label>Serum creatinine (mg/dL)</label><input id="eg_c" type="number" inputmode="decimal" step="any" placeholder="e.g. 0.5">'
+    +'<button class="b big" onclick="calcEgfrRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6">eGFR (mL/min/1.73 m2) = 0.413 x height (cm) / serum creatinine (mg/dL)</div>'
+    +calcSrc('Schwartz GJ, Munoz A, Schneider MF, et al. New equations to estimate GFR in children with CKD. J Am Soc Nephrol 2009;20:629-37 (the revised bedside Schwartz equation). Intended for children 1 to 18 years; creatinine must be in mg/dL, height in cm. The bands are the KDIGO GFR categories, which describe chronic kidney disease and need a duration of at least 3 months; a single value is not a diagnosis.')
+    +'</div>');
+}
+function calcEgfrRun(){
+  var h=calcNum('eg_h'),c=calcNum('eg_c');
+  if(h===null){calcErr('Enter the height in cm.');return}
+  if(c===null){calcErr('Enter the creatinine in mg/dL.');return}
+  if(h<30||h>250){calcErr('Height looks out of range for cm. Check the unit.');return}
+  if(c<=0||c>20){calcErr('Creatinine looks out of range for mg/dL. Check the unit.');return}
+  var e=0.413*h/c;
+  var band=e>=90?'G1 - 90 or more (normal or high)':(e>=60?'G2 - 60 to 89 (mildly reduced)':(e>=30?'G3 - 30 to 59 (moderately reduced)':(e>=15?'G4 - 15 to 29 (severely reduced)':'G5 - under 15 (kidney failure)')));
+  calcResult(e.toFixed(0),'mL/min/1.73 m2',band,'Worked: 0.413 x '+h+' / '+c+' = '+e.toFixed(1)+'.');
+}
+/* 4. Paediatric Glasgow coma scale - BPNA 2001 */
+var GCS_BANDS={
+  over5:{label:'5 years and over',eye:[['4','Spontaneous'],['3','To voice'],['2','To pain'],['1','None']],
+    verbal:[['5','Orientated (person, place or address)'],['4','Confused'],['3','Inappropriate words'],['2','Incomprehensible sounds'],['1','No response to pain']],
+    motor:[['6','Obeys commands'],['5','Localises to supraorbital pain'],['4','Withdraws from nailbed pain'],['3','Flexion to supraorbital pain (decorticate)'],['2','Extension to supraorbital pain (decerebrate)'],['1','No response to supraorbital pain (flaccid)']]},
+  under5:{label:'Under 5 years',eye:[['4','Spontaneous'],['3','To voice'],['2','To pain'],['1','None']],
+    verbal:[['5','Alert, babbles, coos, words or sentences to usual ability (normal)'],['4','Less than usual ability, irritable cry'],['3','Cries to pain'],['2','Moans to pain'],['1','No response to pain']],
+    motor:[['6','Normal spontaneous movements'],['5','Localises to supraorbital pain (over 9 months) or withdraws to touch'],['4','Withdraws from nailbed pain'],['3','Flexion to supraorbital pain (decorticate)'],['2','Extension to supraorbital pain (decerebrate)'],['1','No response to supraorbital pain (flaccid)']]}
+};
+var gcsBand='over5';
+function calcGcs(){
+  setT('Glasgow coma scale',true);
+  var b=GCS_BANDS[gcsBand];
+  function sel(id,lst,label){
+    var o='<option value="">Select</option>';
+    lst.forEach(function(x){o+='<option value="'+x[0]+'">'+x[0]+' - '+x[1]+'</option>'});
+    return '<label>'+label+'</label><select id="'+id+'" onchange="calcGcsRun()">'+o+'</select>';
+  }
+  R('<div class="card"><b>Age band</b><div class="muted" style="margin:6px 0 10px">The verbal and motor responses change with age. Pick the band before scoring.</div>'
+    +'<div class="gseg"><button class="'+(gcsBand==='over5'?'on':'')+'" onclick="gcsSet(\'over5\')">5 YEARS +</button><button class="'+(gcsBand==='under5'?'on':'')+'" onclick="gcsSet(\'under5\')">UNDER 5</button></div>'
+    +'<div class="muted" style="margin-top:8px;font-size:12px">Showing: '+b.label+'</div></div>'
+    +'<div class="card"><b>Score</b>'+sel('gcs_e',b.eye,'Eye opening')+sel('gcs_v',b.verbal,'Verbal response')+sel('gcs_m',b.motor,'Motor response')+'<div id="calcOut"></div></div>'
+    +'<div class="card"><b>How to score</b>'+calcSrc('Pain is applied by pressing hard on the supraorbital notch (under the inner end of the eyebrow) with the thumb, except M4, which is tested by pressing the barrel of a pencil on the flat nail surface. Score the best response where it is unclear or asymmetrical; if in doubt repeat after 5 minutes and ask for help. Score as usual in the presence of sedative drugs. This is the Child\u2019s Glasgow Coma Scale, revised by the British Paediatric Neurology Association, 2001, which adapts Jennett and Teasdale\u2019s scale (Lancet 1977;i:878-81) for children. Severity bands for head injury: 13-15 mild, 9-12 moderate, 3-8 severe.')+'</div>');
+}
+function gcsSet(b){gcsBand=b;calcGcs()}
+function calcGcsRun(){
+  var e=calcNum('gcs_e'),v=calcNum('gcs_v'),m=calcNum('gcs_m');
+  if(e===null||v===null||m===null){calcOut('');return}
+  var t=e+v+m;
+  var band=t>=13?'Mild (13-15)':(t>=9?'Moderate (9-12)':'Severe (3-8)');
+  calcResult(t,'/ 15',band,'Eye '+e+' + verbal '+v+' + motor '+m+' = '+t+'. Band: '+GCS_BANDS[gcsBand].label+'.');
+}
+
 </script>
 <!-- web build 3 --></body></html>
