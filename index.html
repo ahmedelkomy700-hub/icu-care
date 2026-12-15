@@ -268,7 +268,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function canDelVoice(v) { if (!v) return false; if (isAdmin()) return true; if (v.owner) return v.owner === myId(); return !!v.by && v.by === ((session && session.user && session.user.email) || ''); }
   window.isDeadRow = function (t, id) { return t === 'patients' ? !patVisible(id) : isDead(t, id); };
   window.clinicPatVisible = patVisible;
-  window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '', edited: String(p.path || '').indexOf('_c') >= 0 } : null; };
+  window.myId = myId; window.isAdmin = isAdmin; window.noVoice = noVoice; window.canDelPhoto = canDelPhoto; window.canDelVoice = canDelVoice; window.photoMeta = function (id) { var p = photos[id]; return p ? { owner_name: p.owner_name || '', owner_id: p.owner_id || p.updated_by || '', edited: /_c|_e/.test(String(p.path || '')) } : null; };
   /* ---------- sign-in log: owner sees who signed in, doctors cannot ---------- */
   function deviceLabel(ua) {
     ua = ua || '';
@@ -1041,11 +1041,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try{
       setStatus('Saving the edited photo...');
       var big=await shrink(blob,1280,0.75), small=await shrink(blob,220,0.7);
-      var u1=await sb.storage.from('clinic-photos').upload(p.path,big.blob,{contentType:'image/jpeg',upsert:true});
+      /* the edited version is a new file: the original stays in storage, nothing is overwritten */
+      var dir=String(p.path).replace(/[^/]*$/,'');
+      var tag=id+'_e'+Date.now().toString(36);
+      var np=dir+tag+'.jpg', nt=dir+tag+'_t.jpg';
+      var u1=await sb.storage.from('clinic-photos').upload(np,big.blob,{contentType:'image/jpeg'});
       if(u1.error)throw u1.error;
-      var u2=await sb.storage.from('clinic-photos').upload(p.thumb_path||p.path,small.blob,{contentType:'image/jpeg',upsert:true});
+      var u2=await sb.storage.from('clinic-photos').upload(nt,small.blob,{contentType:'image/jpeg'});
       if(u2.error)throw u2.error;
-      var row={w:big.w,h:big.h,bytes:big.blob.size,updated_at:new Date().toISOString()};
+      var row={path:np,thumb_path:nt,w:big.w,h:big.h,bytes:big.blob.size,updated_at:new Date().toISOString()};
       var up=await sb.from('photos').update(row).eq('id',id);
       if(up.error)throw up.error;
       photos[id]=Object.assign({},p,row);
@@ -3481,7 +3485,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v108';
+window.CLINIC_BUILD='v109';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
