@@ -3505,7 +3505,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v111';
+window.CLINIC_BUILD='v112';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
@@ -3552,7 +3552,8 @@ function calcHome(){
     + calcRow('Anion gap','With and without potassium','calcAg')
     + calcRow('Sodium deficit','Sodium deficit in hyponatraemia (Adrogue and Madias)','calcNaDef')
     + calcRow('Glucose infusion rate','Dextrose % and rate to GIR, and back','calcGir')
-    + calcRow('Body surface area','Mosteller, height and weight','calcBsa'));
+    + calcRow('Body surface area','Mosteller, height and weight','calcBsa')
+    + calcRow('Oxygenation index','FiO2, mean airway pressure and PaO2 (Hallman 1985, Trachsel 2005)','calcOi'));
 }
 function calcNum(id){var e=document.getElementById(id);var v=e?String(e.value).trim():'';if(!v)return null;var n=parseFloat(v.replace(',','.'));return isFinite(n)?n:null;}
 function calcOut(html){var e=document.getElementById('calcOut');if(e)e.innerHTML=html;}
@@ -3825,6 +3826,36 @@ function calcBsaRun(){
   if(w<0.3||w>300){calcErr('Weight looks out of range for kg. Check the unit.');return}
   var b=Math.sqrt(h*w/3600);
   calcResult(b.toFixed(2),'m2','','Worked: square root of ('+h+' cm x '+w+' kg / 3600) = square root of '+(h*w/3600).toFixed(4)+' = '+b.toFixed(3)+' m2.');
+}
+
+/* 11. Oxygenation index - Hallman 1985, Trachsel 2005 */
+function calcOi(){
+  setT('Oxygenation index',true);
+  R('<div class="card"><b>Inputs</b>'
+    +'<label>FiO2 (%)</label><input id="oi_fio2" type="number" inputmode="decimal" step="any" placeholder="e.g. 90">'
+    +'<label>Mean airway pressure (cmH2O)</label><input id="oi_map" type="number" inputmode="decimal" step="any" placeholder="e.g. 20">'
+    +'<label>PaO2 (mmHg)</label><input id="oi_pao2" type="number" inputmode="decimal" step="any" placeholder="e.g. 30">'
+    +'<button class="b big" onclick="calcOiRun()">Calculate</button><div id="calcOut"></div></div>'
+    +'<div class="card"><b>Formula</b><div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7">OI = (FiO2 % x mean airway pressure in cmH2O) / PaO2 in mmHg</div>'
+    +calcSrc('Hallman M, Merritt TA, Jarvenpaa AL, et al. Exogenous human surfactant for treatment of severe respiratory distress syndrome: a randomized prospective clinical trial. J Pediatr 1985;106(6):963-9. Original description of the index.')
+    +calcSrc('Trachsel D, McCrindle BW, Nakagawa S, Bohn D. Oxygenation index predicts outcome in children with acute hypoxemic respiratory failure. Am J Respir Crit Care Med 2005;172(2):206-11. Validation in children.')
+    +calcSrc('The bands shown after the result are the ones quoted from this literature. They are not a verdict and not a treatment recommendation. The 2005 validation found no clear-cut threshold that accurately predicts mortality.')
+    +'</div>');
+}
+function calcOiRun(){
+  var f=calcNum('oi_fio2'),m=calcNum('oi_map'),p=calcNum('oi_pao2');
+  if(f===null){calcErr('Enter FiO2 as a percentage, for example 90.');return}
+  if(f<=1){calcErr('This field expects FiO2 as a percentage, not a fraction. Enter 90 for 0.90. Nothing was calculated.');return}
+  if(f>100){calcErr('FiO2 looks out of range for %. Enter a percentage from 21 to 100.');return}
+  if(m===null){calcErr('Enter the mean airway pressure in cmH2O.');return}
+  if(m<=0||m>60){calcErr('Mean airway pressure looks out of range for cmH2O. Check the unit.');return}
+  if(p===null){calcErr('Enter PaO2 in mmHg.');return}
+  if(p<=0||p>700){calcErr('PaO2 looks out of range for mmHg. Check the unit.');return}
+  var oi=(f*m)/p,band='';
+  if(oi<25)band='Under 25: good outcome in the source literature.';
+  else if(oi<=40)band='25 to 40: associated with over 40 percent mortality in the source literature.';
+  else band='Over 40: the source literature discusses considering ECMO.';
+  calcResult(oi.toFixed(1),'OI',band,'Worked: ('+f+' % x '+m+' cmH2O) / '+p+' mmHg = '+oi.toFixed(1)+'. Bands as quoted from Hallman 1985 and Trachsel 2005, not a verdict and not a treatment recommendation.');
 }
 
 function gcsLink(){
