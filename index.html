@@ -391,7 +391,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function livePat() { return lsGet(K_LIVE, null); }
   function myNew() { return lsGet(K_MYNEW, {}) || {}; }
   function markMyNew(id) { var m = myNew(); m[id] = 1; lsSet(K_MYNEW, m); }
-  window.clinicMarkMyNew = markMyNew;
+  window.clinicMarkMyNew = markMyNew; window.clinicMarkDead = markDead;
   /* A patient row may only be shown or uploaded when the server has it live, or when it was
      created on this device and has not reached the server yet. Anything else is a leftover
      copy: it never shows in the list and it is never sent back to the server. */
@@ -2590,6 +2590,23 @@ function savePatient(id){
 function delPatient(id){
   var _t=prompt('To delete this patient and their whole file, type DELETE in capitals. This cannot be undone.'); if(_t!=='DELETE')return;
   var _q={};try{_q=JSON.parse(localStorage.getItem('icu_delq_v1')||'{}')||{}}catch(e0){} _q[id]=1;try{localStorage.setItem('icu_delq_v1',JSON.stringify(_q))}catch(e0){}
+  /* v111: remember she is deleted here, so no copy of her on this phone can ever show or upload again */
+  try{ if(window.clinicMarkDead) window.clinicMarkDead('patients', id); }catch(e1){}
+  try{ var _L=JSON.parse(localStorage.getItem('icu_live_pat_v1')||'null'); if(_L&&_L[id]){ delete _L[id]; localStorage.setItem('icu_live_pat_v1',JSON.stringify(_L)); } }catch(e2){}
+  /* v111: tell the server now, not only on the next sync, and say so if it does not confirm */
+  (function(){
+    var tries=0;
+    function pushDel(){
+      tries++;
+      try{
+        if(!window.__sb||!window.myId||!window.myId()){ if(tries<4) return setTimeout(pushDel,4000); return; }
+        window.__sb.from('patients').update({deleted:true,updated_at:new Date().toISOString(),updated_by:window.myId()}).eq('id',id).then(function(r){
+          if(r&&r.error){ if(tries<4) return setTimeout(pushDel,5000); try{alert('Removed from this phone, but the server has not confirmed the delete yet. It keeps retrying while the app is open.')}catch(e3){} }
+        },function(){ if(tries<4) setTimeout(pushDel,5000); });
+      }catch(e4){}
+    }
+    pushDel();
+  })();
   db.patients=db.patients.filter(function(p){return p.id!==id});
   db.visits.filter(function(v){return v.pid===id}).forEach(function(v){(v.photos||[]).forEach(function(i){Android.del(i,true)})});db.visits=db.visits.filter(function(v){return v.pid!==id});
   db.appts=db.appts.filter(function(v){return v.pid!==id});
@@ -3488,7 +3505,7 @@ function bioBanner(){
 stack=[home];home();
 </script>
 <script>/* keep every phone on the current build: the phone can hold an old copy of this page in its cache */
-window.CLINIC_BUILD='v110';
+window.CLINIC_BUILD='v111';
 (function(){
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){
